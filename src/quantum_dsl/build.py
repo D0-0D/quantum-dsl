@@ -9,7 +9,7 @@
 编译成 Layout (可调用几何源, 记账 qubits / subsystems 并入 circuit_model / results); 分块时
 ``Layout.for_block`` 在模型内按 component 过滤, 不派生 ``.geo``。
 
-分块是 quasi-lumped 近似 (SPEC「切块纪律」): 跨块直接互容 = 结构性零。
+分块是 quasi-lumped 近似 (docs/SPEC.md §2 第 6 条): 跨块直接互容 = 结构性零。
 廉价防线 (docs/physics.md §11): 不同块且从不共现的导体对若几何邻近
 (bbox 间距 < airbox.side_um) 则 warn —— 有意直接耦合的导体对必须同块共现。
 

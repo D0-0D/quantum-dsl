@@ -4,9 +4,9 @@
 > Nature Physics **21**, 1489–1496 (2025)，doi 10.1038/s41567-025-02990-x，arXiv:2502.03612，补充材料（SI）§A–§R。
 > 本文回答一个问题：**我们从照片量出的几何 + 静电 FEM，对论文给出的参考值预测到什么程度，偏差在哪一层，为什么。**
 > 数字全部来自 2026-09-13（本机 QCQ 块）与 2026-09-18（阿里云 c24a1，64 核 / 128 G，Palace 0.16，order 2）实测，
-> 产物 [`../../.claude/chen-evidence/`](../../.claude/chen-evidence/README.md)，过程账 `.claude/session/2609131337.md` / `2609180210.md`。
-> 几何取证与量法在 [`../design/paper-chen2025-geometry.md`](../design/paper-chen2025-geometry.md)，物理口径在 [`../physics.md`](../physics.md) §13。
-> v4.0 阶段对 Sung et al. PRX 2021 的账在 [`Aug27/04-论文验证闭环-sung.md`](Aug27/04-论文验证闭环-sung.md)，量法与容差写法沿用。
+> 产物 [`../../.agents/chen-evidence/`](../../../.agents/chen-evidence/README.md)，过程账 `.agents/session/2609131337.md` / `2609180210.md`。
+> 几何取证与量法在 [`../design/paper-chen2025-geometry.md`](../../design/paper-chen2025-geometry.md)，物理口径在 [`../physics.md`](../../physics.md) §13。
+> v4.0 阶段对 Sung et al. PRX 2021 的账在 [`Aug27/04-论文验证闭环-sung.md`](../Aug27/04-论文验证闭环-sung.md)，量法与容差写法沿用。
 
 ---
 
@@ -170,7 +170,7 @@ SI 网络拓扑（哪些互容可忽略）与我们一致；十字对比特级�
 
 **没验证**：g_qc / g_qq（只有设计值，且互容缺口主导）；g(Φ_c) 门用耦合（静电无磁通轴）；读出频率 / χ（几何在分辨率以下）；次近邻 2 MHz（非静电项）。
 
-**下一步**（按杠杆排序，均在 `.claude/plan.md`）：① gap ±3 µm 灵敏度（缝 70 / 盘–爪 12 / 条–板 75），看互容能否回到 SI 的一半以上；
+**下一步**（按杠杆排序，均在 `.agents/plan.md`）：① gap ±3 µm 灵敏度（缝 70 / 盘–爪 12 / 条–板 75），看互容能否回到 SI 的一半以上；
 ② 读出爪进十字（+3% C_Σ，d 标定 → ~4.3）；③ 蓝宝石各向异性 ε 9.4 / 11.5；④ 在 d = 4 处把 SI 的 11 个电容作为预测报出。
 
 ## 附：文件索引
@@ -180,6 +180,6 @@ SI 网络拓扑（哪些互容可忽略）与我们一致；十字对比特级�
 | 几何取证（照片量法、置信度、SI 摘录、3×3 排布） | `docs/design/paper-chen2025-geometry.md` |
 | 模板与例子 | `examples/lib/disc_transmon.*` `bar_coupler.*`；`examples/chen_2025_3x3.*` `chen_2025_3x3_hand.*` `chen_2025_cross.*` |
 | 物理口径与读法 | `docs/physics.md` §13（块解）§13.1（十字 / d 标定 / 3×3）§14（内存预算） |
-| 产物 | `.claude/chen-evidence/H01_d{5,7}_*`（块）`cross_d{4,5,7}_100_4_*` `cross_d5_80_3_*` `full3x3_d5_{100_4,150_6}_*` `cloud_runs_2609180210_summaries.txt` |
-| 过程账 | `.claude/session/2609131337.md`（块首解）`2609180210.md`（上云全程） |
-| 论文 PDF（未进仓） | `docs/s41567-025-02990-x.pdf`（本地）；SI = Springer ESM `41567_2025_2990_MOESM1_ESM.pdf` |
+| 产物 | `.agents/chen-evidence/H01_d{5,7}_*`（块）`cross_d{4,5,7}_100_4_*` `cross_d5_80_3_*` `full3x3_d5_{100_4,150_6}_*` `cloud_runs_2609180210_summaries.txt` |
+| 过程账 | `.agents/session/2609131337.md`（块首解）`2609180210.md`（上云全程） |
+| 论文 PDF（未进仓） | `docs/papers/s41567-025-02990-x.pdf`（本地）；SI = Springer ESM `41567_2025_2990_MOESM1_ESM.pdf` |

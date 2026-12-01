@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """GDS 分叉 (契约「GDS」): ``.geo`` → GDS, µm verbatim, 旁路网格。
 
-坐标 **µm 逐字** (gdstk Library ``unit=1e-6``), 不缩放 (SPEC「不双重缩放」)。
+坐标 **µm 逐字** (gdstk Library ``unit=1e-6``), 不缩放 (docs/SPEC.md §2 第 3 条)。
 映射两种口径: meta 有 ``layers:`` 表时按 **层** (Physical 名第 2 段 → ``layers[id].gds``,
 没给 gds 的层不进 GDS); 否则按 ``gds.by_role`` (role → {layer, datatype}); 不在映射里的
 面不进 GDS (映射就是选择机制 —— jj 要进 GDS 就映射 jj)。几何源 = ``.geo`` 路径或版图 Layout。

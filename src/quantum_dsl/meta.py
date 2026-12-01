@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""``*.meta.yaml`` sidecar 加载 (契约「meta 加载」; 词汇见 SPEC「Layer-1 词汇」)。
+"""``*.meta.yaml`` sidecar 加载 (契约「meta 加载」; 键名见 docs/SPEC.md §3)。
 
 扁平词汇, schema ``quantum-dsl/meta/1``。未知顶层键一律 raise (typo 不静默)。
 ``circuit_model.qubits`` 里的结参数在加载时就解析成数:
@@ -48,7 +48,7 @@ _READOUT_FIELDS = frozenset(f.name for f in fields(ReadoutResult)) - {"qubit", "
 
 @dataclass(frozen=True)
 class Meta:
-    """已加载的 sidecar。字典字段原样透传 (键即 SPEC 词汇)。"""
+    """已加载的 sidecar。字典字段原样透传 (键名见 docs/SPEC.md §3)。"""
 
     path: Path
     geo_path: Path | None                       # 手写 .geo (与 layout_path 二选一)

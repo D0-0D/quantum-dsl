@@ -40,12 +40,12 @@
 #
 # 这块版图**没有**判据——它是第一次无调参的论文版图预测, 结果先如实记录。
 #
-# 实测结果(参数化版, 无调参, 产品路径 build(solve=True) → build/sung_2021_xmon/results.yaml, 归档 .claude/xmon-evidence/):
+# 实测结果(参数化版, 无调参, 产品路径 build(solve=True) → build/sung_2021_xmon/results.yaml, 归档 .agents/xmon-evidence/):
 #   80/2 order-2 (build(solve=True) 产品路径, gpu4 np=32, 12.8M tets): C_Σ = 86.74 / 159.83 / 88.97 fF
 #     = 论文拟合值 ×0.874 / 0.701 / 0.873; β_qc = 0.0425 / 0.0409 (论文 0.0364, +12~17%); β_12 = 0.0032;
 #     E_C = 0.2233 / 0.1212 / 0.2177 GHz, f01 = 4.45 / 8.18 / 5.03 GHz。
 #     对描摹版契约级 (87.78 / 160.57 / 91.20): −1.2 / −0.5 / −2.4%, β −1.1 / −1.3% —— 与粗网格对比同一量级。
-#     原始 CSV / results / manifest 归档 .claude/xmon-evidence/param_o2_80-2_*。
+#     原始 CSV / results / manifest 归档 .agents/xmon-evidence/param_o2_80-2_*。
 #   描摹版的全部结果 (80/2 o2、160/10 o2/o1、Elmer 交叉、阈值敏感) 见 sung_2021_xmon_traced.meta.yaml 头注。
 # ---------------------------------------------------------------------
 

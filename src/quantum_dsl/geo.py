@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """native Gmsh ``.geo`` 加载 + 四段 Physical 名解析 (契约「.geo 加载」)。
 
-作者约定 (SPEC「从 v3 继承」第 1 条): OpenCASCADE、µm、每个语义面挂一个
+作者约定 (docs/SPEC.md §2 第 1 条): OpenCASCADE、µm、每个语义面挂一个
 Physical 名 ``"<role>::<layer>::<component>::<primitive>"``。**component 段 =
 电学岛 (net)**, 是电容矩阵/circuit_model/assemble 的绑定键。
 

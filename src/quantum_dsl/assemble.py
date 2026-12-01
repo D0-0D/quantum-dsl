@@ -3,7 +3,7 @@
 
 quasi-lumped 近似 (qiskit-metal LOM 2.0 同款, 机制同构与适用边界见
 docs/physics.md §11): 跨 cell 连通性 **只靠共享节点名**; 跨块直接
-互容 = 结构性零 — 有意直接耦合的导体对必须同块共现 (SPEC「切块纪律」)。
+互容 = 结构性零 — 有意直接耦合的导体对必须同块共现 (docs/SPEC.md §2 第 6 条)。
 
 与 v3 不同, v4 契约用 **显式 keep 列表** (不做 junction/动力学节点推断):
 不在 keep 的节点全部 Schur 消元 ``C' = C_KK − C_KR·C_RR⁻¹·C_RK`` (被消节点

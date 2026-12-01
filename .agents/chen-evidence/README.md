@@ -10,7 +10,7 @@
 | `H01_d5_config.json` | 对应 Palace config |
 | `H01_d7_*` | d = 7 µm 复算 (检验「d 是唯一旋钮」: 对地 C 应 ×~5/7, 互容应上升) |
 
-对 SI §D 11 个电容的逐项对照与解读在 `.claude/session/2609131337.md`。按 sung 证据惯例, 合并时可迁到 v4-dev。
+对 SI §D 11 个电容的逐项对照与解读在 `.agents/session/2609131337.md`。按 sung 证据惯例, 合并时可迁到 v4-dev。
 
 ## 2026-09-18 上云: 十字例子整片解 + 3×3 整片解 (session 2609180210, c24a1 64c/128G, Palace 0.16 spack)
 
@@ -31,7 +31,7 @@
 ## 2026-10-14 新几何 (arXiv 原图 1.368 µm/px 重测) 上云: `v2_2610/` + `photo_remeasure_2610/` (session 2610140321 / 2610141031, c24a1)
 
 `photo_remeasure_2610/`: 主会话量法 `rays.py` / `dims.py` (+ `output.txt`, 1.374 µm/px 的初版数字) 与 subagent 复核 `review/*.py` (终值 1.368 µm/px; 脚本里图路径指当时的 scratchpad,
-重取: `pdfimages -png -f 3 -l 3 docs/arxiv_2502.03612.pdf <dir>/ax`); λ/4 腔长 `cpwlen.py` (metal-env, 要 skimage); 上云三件套 `mk.py <si|siR|cross> <d> <dir> [max min]`
+重取: `pdfimages -png -f 3 -l 3 docs/papers/arxiv_2502.03612.pdf <dir>/ax`); λ/4 腔长 `cpwlen.py` (metal-env, 要 skimage); 上云三件套 `mk.py <si|siR|cross> <d> <dir> [max min]`
 (本机出网格 + config) → 远端 `run_palace2.sh <dir> <np> <case>.json` → 拉回 `postpro/` → `post.py <dir>` (results.yaml) → `cmp.py` (SI 11 电容对照 + α@f01 4.139) / `crossrep.py` (十字摘要)。
 
 | 文件 | 内容 |

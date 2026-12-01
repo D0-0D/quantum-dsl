@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """quantum_dsl v4 — 超导量子芯片版图 DSL。
 
-契约 = SPEC.md, 可执行形式 = tests/。顶层 API 扁平 (SPEC「公共 API」表);
+契约 = docs/SPEC.md, 可执行形式 = tests/。顶层 API 扁平 (函数表见 docs/architecture.md §5);
 ``import quantum_dsl`` 保持轻量 —— gmsh/gdstk 只在用到的函数里惰性 import
 (契约「import 纯度」)。
 """
