@@ -1,0 +1,51 @@
+<svg viewBox="0 0 700 265" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:RTimes,RSong,'Noto Serif CJK SC','Songti SC',SimSun,serif">
+<rect width="700" height="265" fill="#fff"/>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f3f7a"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+</defs>
+<g stroke="#1f3f7a" stroke-width="1.2" fill="#f4f7fc">
+<rect x="8" y="8" width="152" height="78" rx="4"/>
+<rect x="185" y="8" width="152" height="78" rx="4"/>
+<rect x="362" y="8" width="152" height="78" rx="4"/>
+<rect x="539" y="8" width="152" height="78" rx="4"/>
+<rect x="539" y="168" width="152" height="78" rx="4"/>
+<rect x="362" y="168" width="152" height="78" rx="4"/>
+<rect x="185" y="168" width="152" height="78" rx="4"/>
+<rect x="8" y="168" width="152" height="78" rx="4"/>
+</g>
+<g stroke="#1f3f7a" stroke-width="1.3" fill="none" marker-end="url(#ah)">
+<path d="M160,47 H183"/>
+<path d="M337,47 H360"/>
+<path d="M514,47 H537"/>
+<path d="M615,86 V166"/>
+<path d="M539,207 H516"/>
+<path d="M362,207 H339"/>
+<path d="M185,207 H162"/>
+</g>
+<g stroke="#555" stroke-width="1.2" stroke-dasharray="4.5 3" fill="none" marker-end="url(#ag)">
+<path d="M240,168 V88"/>
+<path d="M282,168 V127 H438 V88"/>
+</g>
+<text x="290" y="119" font-size="11" fill="#444">未达标时调整版图尺寸或重新分配频率</text>
+<g font-size="13.5" font-family="RTimes,RHei,'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" fill="#111">
+<text x="18" y="30">① 设计指标</text>
+<text x="195" y="30">② 架构与频率分配</text>
+<text x="372" y="30">③ 元件与版图</text>
+<text x="549" y="30">④ 电磁仿真</text>
+<text x="549" y="190">⑤ 参数提取与量子化</text>
+<text x="372" y="190">⑥ 门与脉冲仿真</text>
+<text x="195" y="190">⑦ 指标核对与迭代</text>
+<text x="18" y="190">⑧ 掩模版输出</text>
+</g>
+<g font-size="11.2" fill="#222">
+<text x="18" y="51">拓扑与比特规模</text><text x="18" y="68">哈密顿量、读出与门指标</text>
+<text x="195" y="51">比特与耦合器方案</text><text x="195" y="68">频率排布与碰撞规避</text>
+<text x="372" y="51">参数化元件放置</text><text x="372" y="68">谐振腔与传输线布线</text>
+<text x="549" y="51">三维网格剖分</text><text x="549" y="68">静电、本征模或频域求解</text>
+<text x="549" y="211">建立等效电路与哈密顿量</text><text x="549" y="228">提取比特、耦合与读出参数</text>
+<text x="372" y="211">多能级含时动力学演化</text><text x="372" y="228">脉冲参数优化与门误差评估</text>
+<text x="195" y="211">核对各项结果与容差</text><text x="195" y="228">反向优化几何或修改指标</text>
+<text x="18" y="211">生成 GDS 多边形版图</text><text x="18" y="228">设计规则检查与流片</text>
+</g>
+</svg>
