@@ -1,0 +1,72 @@
+<svg viewBox="0 0 720 275" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:RTimes,RSong,'Noto Serif CJK SC','Songti SC',SimSun,serif">
+<rect width="720" height="275" fill="#fff"/>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f3f7a"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+</defs>
+
+<!-- 输入文件 -->
+<g stroke="#1f3f7a" stroke-width="1.2" fill="#eef3fb">
+<rect x="8" y="24" width="142" height="68" rx="4"/>
+<rect x="8" y="114" width="142" height="76" rx="4"/>
+</g>
+<g font-size="12.5" font-family="RTimes,RHei,'Noto Sans CJK SC',sans-serif" fill="#111">
+<text x="17" y="45">几何文件</text>
+<text x="17" y="135">meta 文件</text>
+</g>
+<g font-size="10.8" fill="#222">
+<text x="17" y="64">*.geo 或 *.layout.yaml</text>
+<text x="17" y="80">金属图形、端口与导体名</text>
+<text x="17" y="154">*.meta.yaml</text>
+<text x="17" y="170">材料、网格、结与谐振腔</text>
+<text x="17" y="185">设计指标、优化与门配置</text>
+</g>
+
+<!-- 中间处理步骤 -->
+<g stroke="#1f3f7a" stroke-width="1.2" fill="#f7f9fd">
+<rect x="184" y="24" width="148" height="68" rx="4"/>
+<rect x="184" y="114" width="148" height="76" rx="4"/>
+<rect x="368" y="24" width="152" height="68" rx="4"/>
+<rect x="368" y="114" width="152" height="76" rx="4"/>
+<rect x="556" y="114" width="156" height="76" rx="4"/>
+</g>
+
+<g font-size="12.5" font-family="RTimes,RHei,'Noto Sans CJK SC',sans-serif" fill="#111">
+<text x="194" y="45">版图组装与静态检查</text>
+<text x="194" y="135">三维网格与静电配置</text>
+<text x="378" y="45">掩模版输出</text>
+<text x="378" y="135">Palace 静电求解</text>
+<text x="566" y="135">电路量子化与门仿真</text>
+</g>
+<g font-size="10.8" fill="#222">
+<text x="194" y="64">模板实例化、自动布线</text>
+<text x="194" y="80">短路、归属与模式校验</text>
+<text x="194" y="154">衬底与真空域剖分 (*.msh)</text>
+<text x="194" y="170">零厚度导体面嵌入界面</text>
+<text x="194" y="185">生成求解配置 (*.json)</text>
+<text x="378" y="64">导出多层多边形 (*.gds)</text>
+<text x="378" y="80">渲染版图预览 (*.gds.png)</text>
+<text x="378" y="154">二阶有限元（可选 AMR）</text>
+<text x="378" y="170">提取多导体电容矩阵 C</text>
+<text x="378" y="185">(terminal-C.csv)</text>
+<text x="566" y="154">集总模型、精确能级、读出</text>
+<text x="566" y="170">SuperGrad 门演化与脉冲优化</text>
+<text x="566" y="185">results.yaml · manifest.yaml</text>
+</g>
+
+<!-- 正向数据流箭头 -->
+<g stroke="#1f3f7a" stroke-width="1.3" fill="none" marker-end="url(#ah)">
+<path d="M150,58 H182"/>
+<path d="M150,152 H182"/>
+<path d="M258,92 V112"/>
+<path d="M332,58 H366"/>
+<path d="M332,152 H366"/>
+<path d="M520,152 H554"/>
+</g>
+
+<!-- tune 闭环 -->
+<path d="M634,190 V242 H79 V192" stroke="#555" stroke-width="1.2" stroke-dasharray="4.5 3" fill="none" marker-end="url(#ag)"/>
+<path d="M79,242 H6 V58 H8" stroke="#555" stroke-width="1.2" stroke-dasharray="4.5 3" fill="none"/>
+<rect x="218" y="226" width="295" height="28" rx="3" fill="#fff" stroke="#888" stroke-width="0.9"/>
+<text x="229" y="244" font-size="11" fill="#333">版图参数优化（tune）：核对指标容差，更新版图与结参数并输出新描述文件</text>
+</svg>
