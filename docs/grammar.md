@@ -170,6 +170,8 @@ geo: two_pads.geo                             # 必填 (与 layout 二选一), �
 
 materials:
   substrate: {eps_r: 11.45, thickness_um: 100} # 两项都必填 (eps_r 给 Palace, thickness 给 mesh)
+  # 倒装芯片可选。载片占 z = gap_um 到 gap_um + thickness_um，顶面须低于 airbox.top_um。
+  # carrier: {eps_r: 11.45, gap_um: 10, thickness_um: 430}
 
 airbox: {top_um: 120, bottom_um: 120, side_um: 80}   # 三项必填, 从 z=0 (芯片面) 起算
 

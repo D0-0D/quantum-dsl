@@ -29,6 +29,7 @@ v4 与 v3 的分道处:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from pathlib import Path
 
 from .errors import QuantumDslError
@@ -82,6 +83,15 @@ def build_mesh(source, meta, out) -> Mesh:
     side = _require(meta.airbox, "side_um", "airbox")
     mesh_max = _require(meta.mesh, "max_size_um", "mesh")
     mesh_min = _require(meta.mesh, "min_size_um", "mesh")
+    carrier = meta.materials.get("carrier")
+    if "carrier" in meta.materials:
+        keys = {"gap_um", "thickness_um", "eps_r"}
+        if not isinstance(carrier, dict) or set(carrier) != keys or not all(
+                isinstance(x, (int, float)) and not isinstance(x, bool)
+                and math.isfinite(x) and x > 0 for x in carrier.values()):
+            raise QuantumDslError("materials.carrier requires positive gap_um, thickness_um and eps_r")
+        if carrier["gap_um"] + carrier["thickness_um"] >= air_top:
+            raise QuantumDslError("airbox.top_um must enclose the carrier")
 
     layers = meta.layers or {}
     _role_kind = {"metal": "conductor", "ground": "conductor", "jj": "junction"}
@@ -163,16 +173,25 @@ def build_mesh(source, meta, out) -> Mesh:
                                     (xmax - xmin) + 2 * tol,
                                     (ymax - ymin) + 2 * tol, air_top + air_bot)
 
-        # --- 一次 fragment: 体积互切 + 导体面 imprint 进 z=0 界面 -------------
+        # --- 一次 fragment: 体积互切 + 导体面 imprint 进各自界面 -------------
+        solids = [(3, sub)]
+        if carrier:
+            solids.append((3, gmsh.model.occ.addBox(
+                xmin, ymin, carrier["gap_um"], xmax - xmin, ymax - ymin,
+                carrier["thickness_um"])))
         comp_order = sorted(conductors)
-        tools = ([(3, sub)]
+        tools = (solids
                  + [(2, t) for c in comp_order for t in conductors[c]]
                  + [(2, t) for t in grounds])
         _, out_map = gmsh.model.occ.fragment([(3, vac)], tools)
         gmsh.model.occ.synchronize()
 
         sub_vols = [t for d, t in out_map[1] if d == 3]
-        vac_vols = sorted({t for d, t in out_map[0] if d == 3} - set(sub_vols))
+        carrier_vols = [t for d, t in out_map[2] if d == 3] if carrier else []
+        if carrier and len(carrier_vols) != 1:
+            raise QuantumDslError("build_mesh: expected exactly one carrier volume")
+        dielectric = sub_vols + carrier_vols
+        vac_vols = sorted({t for d, t in out_map[0] if d == 3} - set(dielectric))
         # 防线 (physics.md §10 #1): 拓扑不变量 (实案: OCC 静默复制衬底体 / 产负 mass 实体)
         if len(sub_vols) != 1:
             raise QuantumDslError(
@@ -182,7 +201,7 @@ def build_mesh(source, meta, out) -> Mesh:
         if not vac_vols:
             raise QuantumDslError("build_mesh: fragment consumed the vacuum box")
         vol_sum = 0.0
-        for t in vac_vols + sub_vols:
+        for t in vac_vols + dielectric:
             mass = gmsh.model.occ.getMass(3, t)
             if not mass > 0.0:
                 raise QuantumDslError(
@@ -197,7 +216,7 @@ def build_mesh(source, meta, out) -> Mesh:
                 f"volume {bbox_vol:.6g} — OCC duplicated material")
 
         # 防线 (physics.md §10 #4): 面归属用 fragment 的 out_map 直接映射, 不做 bbox 猜测。
-        idx = 2
+        idx = 1 + len(solids)
         cond_faces: dict[str, list[int]] = {}
         for c in comp_order:
             faces: list[int] = []
@@ -218,7 +237,7 @@ def build_mesh(source, meta, out) -> Mesh:
                 "build_mesh: ground sheet was not imprinted into the domain")
 
         boundary = gmsh.model.getBoundary(
-            [(3, t) for t in vac_vols + sub_vols],
+            [(3, t) for t in vac_vols + dielectric],
             combined=True, oriented=False, recursive=False)
         outer = [abs(t) for _, t in boundary]
         inner_faces = {t for faces in cond_faces.values() for t in faces}
@@ -235,6 +254,8 @@ def build_mesh(source, meta, out) -> Mesh:
             "substrate": gmsh.model.addPhysicalGroup(3, sub_vols,
                                                      name="substrate"),
         }
+        if carrier:
+            domain_groups["carrier"] = gmsh.model.addPhysicalGroup(3, carrier_vols, name="carrier")
         boundary_groups = {
             "outer": gmsh.model.addPhysicalGroup(2, outer, name="outer"),
         }

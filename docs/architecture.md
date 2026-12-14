@@ -96,6 +96,7 @@ meta 文件里写了 `extract.blocks` 时，芯片被分成几个 block 分别�
 | `cpw.py` | `lumped_cpw`、`guided_wavelength` 计算共面波导的特征阻抗、波长和单位长度参数 | CPW |
 | `tune.py` | `tune` 按 target 反复调整版图参数 | tune |
 | `gates.py` | `simulate_gates` 仿真单比特 X 门和两比特 CR 门，给出门误差 | 门仿真 |
+| `drive.py` | `voltage_drive` 从指定电压端口和浮动结的 Maxwell 矩阵求有符号逆电容、电压系数 | 尚未接入流程 |
 
 ### 模块之间的依赖
 

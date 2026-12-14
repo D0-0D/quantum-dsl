@@ -140,6 +140,12 @@ def palace_config(mesh, meta, out, output: str = "postpro") -> dict:
                    "Linear": {"Type": "BoomerAMG", "KSPType": "CG",
                               "Tol": 1.0e-8, "MaxIts": 200}},
     }
+    if ("carrier" in mesh.domain_groups) != ("carrier" in meta.materials):
+        raise QuantumDslError("palace_config: carrier domain/material mismatch")
+    if "carrier" in mesh.domain_groups:
+        cfg["Domains"]["Materials"].append({
+            "Attributes": [mesh.domain_groups["carrier"]],
+            "Permittivity": float(meta.materials["carrier"]["eps_r"])})
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
     return cfg
