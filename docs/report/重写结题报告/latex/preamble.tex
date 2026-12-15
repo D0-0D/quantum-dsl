@@ -47,4 +47,10 @@
 \ExplSyntaxOff
 
 % 尚未迁移的部分
-\newcommand\pending[1]{\par\smallskip\noindent\fcolorbox{orange!70!black}{orange!8}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\textbf{待完成：}#1}}\par\smallskip}
+\newcommand\pending[1]{\par（#1）\par}
+
+% 目录: 到二级标题
+\setcounter{tocdepth}{2}
+\newcommand\reporttoc{{\hypersetup{linkcolor=black}\linespread{1}\small
+  \def\tmptocnumberline##1{附录~##1\hskip 0.8em}% elsarticle 的附录条目用这个命令排编号
+  \tableofcontents}}
