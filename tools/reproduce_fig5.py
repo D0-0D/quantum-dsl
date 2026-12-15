@@ -1,0 +1,147 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""Gambetta 等 2011 (PRA 83, 012308; arXiv:1011.1949v2) 图 5 的逐点复现。
+
+    python tools/reproduce_fig5.py            # 需要 pip install -e '.[gates]'; 16 核以上约 7 分钟
+
+每个脉冲宽度 sigma (单位 2*pi/|Delta_2|, 门长 4*sigma) 计算:
+  raw    图 5(a) 四条线对应的解析脉冲, 系数不优化 (高斯, 式 4.34, 4.36, 4.41)
+  opt    按图注优化系数后的最小误差, a = 图 5(a), b = 图 5(b) (多优化常失谐 d0)
+  same   图 5(b) 紫线的最优脉冲, 不作旋转波近似 (RWA), 误差
+  again  不作 RWA, 重新优化四个系数。phi 是脉冲中点的载波相位
+
+系数 a, b, g, d0 即论文式 4.46 的 alpha, beta, gamma, delta_0。曲线代号: G 蓝, Z 黑, Y 红, O 紫。
+图 5 的 lambda_j 是 1, sqrt2, 2, sqrt6; 论文正文写的 1, sqrt2, sqrt3, 2 不能复现图 5 (--text 用正文的数值)。
+结束时检查 raw 与论文图 5(a) 的 log10 之差小于 0.001。结果写到 build/gambetta2011/fig5_rerun.json。"""
+from __future__ import annotations
+
+import json
+import math
+import multiprocessing
+import os
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")          # 小矩阵, 要在 import numpy 之前
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT/"tools"), str(ROOT/"src")]
+
+import numpy as np                                           # noqa: E402
+from scipy.optimize import least_squares                     # noqa: E402
+
+import gambetta2011 as P                                     # noqa: E402
+
+TEXT = "--text" in sys.argv
+LAM = [1, 2**.5, 3**.5, 2] if TEXT else [1, 2**.5, 2, 6**.5]
+J = np.arange(5)
+DRIVE = np.diag(LAM, 1) + np.diag(LAM, -1)
+SYSTEM = P.system(np.diag(P.D2*J*(J-1)/2), DRIVE, np.diag(J), [0, 1])
+X = np.array([[0, 1], [1, 0]])
+SIGMA = [i/10 for i in range(1, 16)]
+ZERO = dict(a=1., b=0., g=0., d0=0.)
+PULSE = {k: {**ZERO, **P.first_order(2**.5)[k]} for k in "GZYO"}
+FREE = {"G": ["a"], "Z": ["a", "g"], "Y": ["a", "b"], "O": ["a", "b", "g"]}
+SUB = {"G": "", "Z": "G", "Y": "G", "O": "ZY"}              # 每条线包含的子族, 其最优点也作起点
+F01, ANH = 4.8, -0.249                                       # GHz, 不作 RWA 时用
+PHASES = {"pi/4": math.pi/4, "pi/2": math.pi/2}
+
+# 论文图 5 的 log10(1 - F_g), sigma = 0.1 ... 1.5, 取自 PDF 矢量图的曲线顶点; NAN = 没有顶点
+NAN = math.nan
+PAPER = {
+    "aG": [-0.1457, -0.2151, -0.5104, -0.9714, -1.4475, -1.7014, -1.8307, -1.9524, -2.0606, -2.1560, -2.2410, -2.3180, -2.3894, -2.4545, -2.5156],
+    "aZ": [-0.4202, -0.6549, -1.0648, -1.7229, -2.5032, -2.8129, -3.0831, -3.3860, -3.5576, -3.7308, -3.8945, -4.0501, -4.1926, NAN, -4.4408],
+    "aY": [-0.4494, -0.6609, -1.0504, -1.6515, -2.5447, -3.5009, -3.6267, -3.8565, -4.1112, -4.3279, -4.4911, -4.6408, -4.7865, -4.9106, -5.0367],
+    "aO": [-0.2047, -0.6110, -1.0564, -1.6403, -2.4469, -3.4926, -4.0481, -4.3586, -4.8204, -5.2702, -5.4250, -5.5300, -5.6865, -5.7970, -5.9387],
+    "bG": [-0.5163, -0.7134, -1.1389, -1.7990, -3.0634, -3.8169, -3.4988, -3.7363, -3.9929, -4.2172, -4.3509, -4.5045, -4.6434, -4.7600, -4.8909],
+    "bZ": [-0.5263, -0.7561, -1.1964, -1.8692, -3.1384, -3.8213, -3.5227, -4.0324, -3.9997, -4.5596, -4.6307, -4.5596, -4.6794, -4.8653, -4.9603],
+    "bY": [NAN, NAN, -1.5540, -2.7932, -4.1825, -4.5516, -4.6363, -6.1293, -7.2512, -7.4192, -7.0908, -8.3891, -8.2597, -7.9317, -8.9426],
+    "bO": [-0.5682, -1.0024, -1.7599, -3.4038, -4.5708, -6.4610, -4.8909, -5.9038, -4.6853, -6.7080, -5.2780, -6.0164, -7.2779, -6.5400, -6.5232],
+}
+
+
+def residual(u, lib=np):
+    """平方和等于 1 - F_g (论文式 3.4) 的实向量: 泄漏, 以及计算块偏离 X 的部分。没有 1 - F 的相减误差。"""
+    m, leak = u[:2, :2], u[2:, :2]
+    r = lib.append((m - X*lib.trace(X @ m)/2)/3**.5, leak/2**.5)
+    return lib.concatenate([r.real, r.imag])
+
+
+def fit(fun, keys, starts, jac="3-point"):
+    """只优化 keys, 其余系数取 ZERO; 返回各起点中最小的误差和系数。"""
+    point = lambda x: {**ZERO, **dict(zip(keys, map(float, x)))}
+    runs = [least_squares(lambda x: fun(point(x)), [p[k] for k in keys], jac=jac,
+                          ftol=1e-14, xtol=1e-14, gtol=1e-15) for p in starts]
+    best = min(runs, key=lambda r: r.cost)
+    return 2*best.cost, point(best.x)
+
+
+def lab(sigma, phi):
+    """不作 RWA: 同一个脉冲交给 gates._propagate。d0 由驱动频率实现, g 由驱动相位实现 (论文附录 B)。返回残差和雅可比。"""
+    import jax
+    import jax.numpy as jnp
+
+    from quantum_dsl import gates
+    gates.STEPS_PER_NS = 800
+    d2, tg = 2*math.pi*ANH, 4*sigma/abs(ANH)
+    level = 2*math.pi*F01*J + d2*J*(J-1)/2
+
+    def fun(x):
+        a, b, g, d0 = x[0], x[1], x[2], x[3]*abs(ANH)
+        wd = level[1] - d0
+        ramp = lambda t: g*math.pi**2/d2*gates._gaussian_sq_integral(t, tg, tg/4)
+        phi0 = phi - wd*tg/2 + ramp(tg/2)                    # 使载波在脉冲中点的相位为 phi
+
+        def eps(t):
+            om, dom = gates.gaussian(t, tg, tg/4)
+            return math.pi*(a*om - 1j*b/d2*dom)*jnp.exp(1j*(ramp(t) - phi0))
+        u = gates._propagate(level, DRIVE, eps, wd, tg)
+        left = jnp.exp(1j*jnp.array([0, phi0 - d0*tg - ramp(tg)]))   # 换到随载波转动的参考系
+        right = jnp.exp(-1j*jnp.array([0, phi0]))
+        return residual(jnp.concatenate([left[:, None]*u[:2, :2]*right, u[2:, :2]]), jnp)
+
+    f, df = jax.jit(fun), jax.jit(jax.jacfwd(fun))
+    return (lambda p: np.asarray(f(jnp.array([p[k] for k in ZERO])))), (lambda x: np.asarray(df(jnp.array(x))))
+
+
+def run(sigma):
+    rwa = lambda p: residual(P.total(P.propagate(SYSTEM, p, 4*sigma)))
+    row = {"raw": {k: float(sum(rwa(p)**2)) for k, p in PULSE.items()}, "opt": {}, "same": {}, "again": {}}
+    for panel, extra in (("a", []), ("b", ["d0"])):
+        for k, keys in FREE.items():
+            starts = [*PULSE.values(), *(row["opt"][panel + q][1] for q in SUB[k])]
+            if extra:
+                starts += [row["opt"]["a" + k][1], {**ZERO, "a": 1.5, "d0": -1.2/sigma}]   # 后者给短脉冲
+            row["opt"][panel + k] = fit(rwa, keys + extra, starts)
+    best = row["opt"]["bO"][1]
+    far = [dict(b=1., g=2., d0=.35), dict(b=.9, g=2.5, d0=.85), dict(b=0., g=-3.5, d0=-1.), dict(b=-.35, g=-13., d0=-1.8)]
+    for name, phi in PHASES.items():
+        f, df = lab(sigma, phi)
+        row["same"][name] = float(sum(f(best)**2))
+        row["again"][name] = fit(f, list(ZERO), [best, row["opt"]["bY"][1], *({**ZERO, **p} for p in far)], jac=df)
+    return row
+
+
+def main():
+    with ProcessPoolExecutor(min(len(SIGMA), os.cpu_count()), mp_context=multiprocessing.get_context("spawn")) as ex:
+        rows = list(ex.map(run, SIGMA))
+    P.OUT.mkdir(parents=True, exist_ok=True)
+    out = P.OUT/("fig5_rerun_text.json" if TEXT else "fig5_rerun.json")
+    out.write_text(json.dumps({"sigma": SIGMA, "lambda": LAM, "paper_log10": PAPER, "rows": rows}, indent=1), encoding="utf-8")
+    cell = lambda v: f"{v:9.1e}"
+    for panel in "ab":
+        print(f"\n图 5({panel}): 每条线依次为 论文 / " + ("不优化 / 优化" if panel == "a" else "优化"))
+        for i, (s, r) in enumerate(zip(SIGMA, rows)):
+            print(f"{s:4.1f} " + " |".join(f" {k}" + cell(10**PAPER[panel+k][i]) + (cell(r["raw"][k]) if panel == "a" else "")
+                                          + cell(r["opt"][panel+k][0]) for k in "GZYO"))
+    print("\n不作 RWA: 图 5(b) 紫线的 RWA 最小误差 / 同一脉冲 / 重新优化 (phi = " + ", ".join(PHASES) + ")")
+    for s, r in zip(SIGMA, rows):
+        print(f"{s:4.1f} " + cell(r["opt"]["bO"][0]) + " |" + "".join(map(cell, r["same"].values())) + " |" + "".join(cell(v[0]) for v in r["again"].values()))
+    gap = np.nanmax([[abs(math.log10(r["raw"][k]) - PAPER["a"+k][i]) for k in "GZYO"] for i, r in enumerate(rows)])
+    print(f"\n论文图 5(a) 与不优化的解析脉冲: log10 最多相差 {gap:.4f}\n→ {out}")
+    if not TEXT:
+        assert gap < 1e-3, gap
+
+
+if __name__ == "__main__":
+    main()
