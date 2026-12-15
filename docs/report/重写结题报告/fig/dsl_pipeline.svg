@@ -51,7 +51,7 @@
 <text x="213" y="65">按图层映射导出 *.gds</text>
 <text x="213" y="81">渲染版图预览 *.gds.png</text>
 
-<text x="213" y="153">模板实例化与自动布线</text>
+<text x="213" y="153">放置模板、生成共面波导</text>
 <text x="213" y="169">语法、连接与短路检查</text>
 <text x="213" y="185">自动生成比特与谐振腔条目</text>
 
@@ -60,12 +60,12 @@
 <text x="391" y="185">*.json · manifest.yaml</text>
 
 <text x="553" y="153">二阶有限元静电求解</text>
-<text x="553" y="169">自适应网格加密或分块</text>
-<text x="553" y="185">电容矩阵 terminal-C.csv</text>
+<text x="553" y="169">输出 terminal-C.csv</text>
+<text x="553" y="185">解析电容矩阵</text>
 
 <text x="699" y="153">集总振子模型与精确能谱</text>
 <text x="699" y="169">计算耦合、ZZ 与读出参数</text>
-<text x="699" y="185">核对指标容差 → results.yaml</text>
+<text x="699" y="185">核对指标，写入 results.yaml</text>
 
 <text x="699" y="65">SuperGrad 脉冲参数优化</text>
 <text x="699" y="81">门误差写入 results.yaml</text>
@@ -101,6 +101,10 @@
 <path d="M760,114 V94"/>
 </g>
 
+<g fill="#2c5688" font-size="10.4" text-anchor="middle">
+<path d="M607,194 V204" stroke="#1f3f7a" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="607" y="217">电容矩阵写入 results.yaml 的 capacitance 段</text>
+</g>
 <!-- tune 闭环（从电路量子化与指标核对返回，不经过门仿真） -->
 <path d="M760,194 V242 H101 V196" stroke="#555" stroke-width="1.2" stroke-dasharray="4.5 3" fill="none" marker-end="url(#ag)"/>
 <path d="M101,242 H8 V66 H24" stroke="#555" stroke-width="1.2" stroke-dasharray="4.5 3" fill="none" marker-end="url(#ag)"/>

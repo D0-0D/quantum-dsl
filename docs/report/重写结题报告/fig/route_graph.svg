@@ -96,7 +96,7 @@
 <text x="528" y="69" font-size="10" fill="#222">允许走线区域 Ω（矩形并集）</text>
 
 <rect x="498" y="82" width="22" height="11" fill="url(#hatch)" stroke="#9aa4b5" stroke-width="0.9" stroke-dasharray="3 2"/>
-<text x="528" y="91" font-size="10" fill="#222">非走线缺口（阻挡 ≤3 折模板）</text>
+<text x="528" y="91" font-size="10" fill="#222">非走线缺口（阻挡 ≤3 折的形状）</text>
 
 <line x1="498" y1="109" x2="520" y2="109" stroke="#7da2ce" stroke-width="1.1" stroke-dasharray="4 2.5"/>
 <text x="528" y="113" font-size="10" fill="#222">内缩边界轨道（内缩 W/2 + R）</text>
