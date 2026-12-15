@@ -1,0 +1,32 @@
+% 结题报告 LaTeX 版。编译: ./build.sh (用 Windows 上的 TeX Live), 或在任意 TeX Live 里 latexmk -xelatex main.tex
+\documentclass[final,3p,times,11pt,nopreprintline]{elsarticle}
+\input{preamble}
+
+\begin{document}
+
+\begin{frontmatter}
+\title{超导量子处理器设计自动化\\[2pt]{\large SRT 项目结题报告}}
+\author{（项目组成员待补）}
+\address{指导教师：陈建鑫（计算机科学与技术系）、赵汇海（中关村实验室）、吴沣（中关村实验室）\\
+执行时间：2025 年 9 月 — 2026 年 9 月\qquad 报告日期：2026 年 12 月}
+\input{sections/abstract}
+\end{frontmatter}
+
+\input{sections/1-introduction}
+\input{sections/2-background}
+\input{sections/3-language}
+\input{sections/4-methods}
+\input{sections/5-validation}
+\input{sections/6-example}
+\input{sections/7-conclusion}
+
+\appendix
+\renewcommand\thesection{\Alph{section}}
+\renewcommand\thetable{\Alph{section}\arabic{table}}
+\counterwithin*{table}{section}
+\renewcommand\sectionlabel{附录~\thesection}
+\input{sections/appendix}
+
+\input{sections/references}
+
+\end{document}

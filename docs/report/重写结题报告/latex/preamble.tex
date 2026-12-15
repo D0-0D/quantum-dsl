@@ -1,0 +1,50 @@
+% 中文: 图、表等名称由 ctex 设为中文。字体随系统自动选 (Windows 用中易字体, Linux / Overleaf 用 Fandol)
+\PassOptionsToPackage{no-math}{fontspec}
+\usepackage[UTF8]{ctex}
+\setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmonofont{texgyrecursor}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, Scale=0.88]
+\xeCJKDeclareCharClass{CJK}{"2460 -> "2473}   % 带圈数字 ①—⑳ 用中文字体
+
+\usepackage{amsmath,amssymb,graphicx,booktabs,longtable,array,enumitem,xcolor,fvextra}
+\usepackage{xurl}
+\usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
+
+% elsarticle 的英文名称改中文
+\abstracttitle{摘要}
+\keywordtitle{关键词}
+\keywordtitlesep{：}
+\AtBeginDocument{\renewcommand\refname{参考文献}}
+
+% 标题: 正文 "1 引言", 附录 "附录 A 主要符号说明"; 四级以下不编号
+\setcounter{secnumdepth}{2}
+\newcommand\sectionlabel{\thesection}
+\makeatletter
+\renewcommand\@seccntformat[1]{\ifstrequal{#1}{section}{\sectionlabel}{\csname the#1\endcsname}\hskip 0.8em}
+\renewcommand\@makecaption[2]{\vskip\abovecaptionskip\small\centering #1\hskip 0.8em #2\par\vskip\belowcaptionskip}
+\renewcommand\LT@makecaption[3]{\LT@mcol\LT@cols c{\hbox to\z@{\hss\parbox[t]\LTcapwidth{\small\centering #1{#2}\hskip 0.8em #3\par\vskip 1.2ex}\hss}}}
+\setlength\LTcapwidth{\linewidth}
+\makeatother
+
+% 表格: P{宽} 为左对齐可换行的列
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\AtBeginEnvironment{longtable}{\small\linespread{1.15}\selectfont}
+\setlist{nosep,leftmargin=2.4em}
+\fvset{fontsize=\small,frame=single,rulecolor=\color{gray!60},breaklines,framesep=2mm}
+
+% \code{...}: 等宽代码名, 可在 / . , _ 之后断行
+\ExplSyntaxOn
+\NewDocumentCommand \code { m }
+  {
+    \group_begin:
+    \tl_set:Nn \l_tmpa_tl {#1}
+    \tl_replace_all:Nnn \l_tmpa_tl { / } { / \allowbreak }
+    \tl_replace_all:Nnn \l_tmpa_tl { . } { . \allowbreak }
+    \tl_replace_all:Nnn \l_tmpa_tl { , } { , \allowbreak }
+    \tl_replace_all:Nnn \l_tmpa_tl { \_ } { \_ \allowbreak }
+    \texttt { \tl_use:N \l_tmpa_tl }
+    \group_end:
+  }
+\ExplSyntaxOff
+
+% 尚未迁移的部分
+\newcommand\pending[1]{\par\smallskip\noindent\fcolorbox{orange!70!black}{orange!8}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\textbf{待完成：}#1}}\par\smallskip}

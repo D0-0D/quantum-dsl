@@ -1,0 +1,126 @@
+\section{芯片描述语言设计}\label{sec:3}
+
+\subsection{总体架构与流程覆盖}\label{sec:3.1}
+
+quantum\_dsl 的设计遵循三条原则。第一，同一份芯片描述贯穿全部环节，从版图输出、三维网格剖分、静电求解、电路量子化到门仿真和版图参数优化均读取同一份输入，避免在不同软件之间手工传递参数。第二，描述本身是结构化数据而非逐步执行的程序，参数优化算法可以直接读取、修改并写出新的描述文件。每次运行都会生成校验清单 \code{manifest.yaml}，记录全部输入与输出文件的 SHA-256 校验和，使计算结果可追溯到精确的输入。第三，必填参数与电学连接关系均须显式声明，工具链在生成三维网格之前统一检查描述的完整性与一致性。
+
+图~\ref{fig:2} 给出了输入文件与工具链的总体数据流。一颗芯片由一份\textbf{几何文件}与一份 YAML 格式的 \textbf{meta 文件}（\code{*.meta.yaml}）共同描述。几何文件定义芯片表面的二维平面图形，提供两种写法：一种是用开源网格软件 Gmsh~\cite{ref9} 的 \code{.geo} 脚本直接绘制；另一种是用 YAML 编写 \textbf{layout 文件}（\code{*.layout.yaml}），通过参数化模板与端口连接拼装版图。layout 文件编译后同样生成 Gmsh 平面几何模型，因此两种写法共用后续全部流程。meta 文件给出图层映射、衬底材料、计算域与网格设置、电路元件参数及设计指标，两份文件之间通过导体的名字建立关联。对照 \ref{sec:2.1}~节的八个阶段，表~\ref{tab:2} 列出了语言在各阶段中的主要字段、工具链操作与输出产物。
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{fig/dsl_pipeline.pdf}
+\caption{quantum\_dsl 的输入文件与工具链总体数据流。深蓝实线为必选正向流程，蓝灰细线为 meta 文件向各环节供给的配置项，虚线框为按需启用的可选分支，底部灰色虚线为版图参数优化的迭代回路。}\label{fig:2}
+\end{figure}
+
+\begin{longtable}{@{}P{\dimexpr 0.12\linewidth-1.5000\tabcolsep\relax}P{\dimexpr 0.28\linewidth-1.5000\tabcolsep\relax}P{\dimexpr 0.36\linewidth-1.5000\tabcolsep\relax}P{\dimexpr 0.24\linewidth-1.5000\tabcolsep\relax}@{}}
+\caption{quantum\_dsl 对设计流程各阶段的覆盖}\label{tab:2}\\
+\toprule
+阶段 & 描述文件中的主要字段 & 工具链执行的操作 & 输出产物 \\
+\midrule
+\endfirsthead
+\toprule
+阶段 & 描述文件中的主要字段 & 工具链执行的操作 & 输出产物 \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+① 设计指标 & \code{targets}：期望的 $C_\Sigma$、$E_C$、$f_{01}$、$\alpha$、$g$、$\zeta$、$f_r$、$\chi$、$\kappa / 2\pi$ 及容差 \code{tol} & 加载时检查器件与字段名；求解后逐项计算相对偏差并判断是否落入容差 & \code{results.yaml} 的 \code{validation} 段 \\[2pt]
+③ 元件与版图 & \code{*.geo}，或 \code{*.layout.yaml}（\code{templates}、\code{steps}、\code{ground}）配合 \code{layers} 与 \code{materials.substrate} & 实例化参数化模板、插入手写几何、自动生成共面波导并生成地平面；自动登记模板中的结与按波长定长的谐振腔 & 平面几何模型，自动生成的比特与谐振腔条目 \\[2pt]
+④ 电磁仿真 & \code{materials}、\code{airbox}、\code{mesh}、\code{solver}、\code{extract.blocks} & 生成衬底与真空域三维网格及求解配置，调用 Palace 做二阶有限元静电求解，支持自适应网格加密或分块求解 & \code{\textless{}name\textgreater{}.msh}、\code{\textless{}name\textgreater{}.json}、\code{results.yaml} 的 \code{capacitance} 段 \\[2pt]
+⑤ 参数提取与量子化 & \code{circuit\_model}：\code{qubits}、\code{resonators}、\code{ports}、\code{floating} & 建立集总振子模型，对角化单比特与两比特哈密顿量，计算耦合强度、静态 ZZ 耦合与色散读出参数 & \code{results.yaml} 的 \code{hamiltonian} 段 \\[2pt]
+⑥ 门与脉冲仿真 & \code{gates}：门类型、作用比特、门时长 \code{t\_gate}、误差上限 \code{max\_error} & 按需调用 SuperGrad 在多能级哈密顿量上求解含时演化并优化控制脉冲参数，计算平均门保真度与泄漏 & \code{results.yaml} 的 \code{gates} 段 \\[2pt]
+⑦ 指标核对与迭代 & \code{tune}：可调几何参数或结参数、目标项、幂律指数与取值范围 & 针对 layout 文件反复运行静电求解与电路量子化，更新结参数与几何尺寸，直至各目标项全部进入容差；配置了门仿真时最后在终版哈密顿量上运行一次 & 优化后的 layout 文件与 meta 文件、\code{tune.yaml}、终版 \code{results.yaml} \\[2pt]
+⑧ 掩模版输出 & \code{layers} 或 \code{gds}：芯片层或几何角色到 GDS 层号与数据类型的映射 & 配置了图层映射时，将平面多边形按层导出为 GDS 版图并生成预览图 & \code{\textless{}name\textgreater{}.gds}、\code{\textless{}name\textgreater{}.gds.png} \\[2pt]
+\end{longtable}
+
+工具链以 Python 包的形式提供三个主要入口。单次构建函数 \code{build} 按顺序完成版图编译、掩模版导出、三维网格与静电求解、电路量子化、指标核对以及可选的门仿真，将产物写入同一目录。已有电路求解结果时，也可单独调用门仿真函数 \code{simulate\_gates} 评估不同的门时长或脉冲配置，无需重新运行有限元求解。版图参数优化函数 \code{tune} 则围绕“版图—静电仿真—电路量子化—指标核对”回路自动调节版图尺寸与约瑟夫森结参数~\cite{ref4,ref18}。\ref{sec:2.1}~节中的阶段 ②（架构与频率分配）不在本语言范围内，目标频率由设计者在指标中给出。各阶段的物理假设与局限性集中在 \ref{sec:7.2}~节说明。
+
+\subsection{基本语法与命名规则}\label{sec:3.2}
+
+两类输入文件在信息边界上严格分工。几何文件无论采用手写 \code{.geo} 还是 layout 文件，都只描述芯片表面 $z=0$ 上的二维金属图形、约瑟夫森结图形和地平面开槽，长度单位统一为微米，不包含衬底体、真空计算域或网格尺寸。meta 文件不含任何平面坐标，通过互斥的 \code{geo} 或 \code{layout} 字段指向几何文件。两份文件配合使用：即使只导出二维 GDS 版图，工具链也需读取 meta 文件中的图层映射；按波长确定谐振腔长度时，还需读取其中的衬底厚度与介电常数。由于平面几何与求解配置分离，多份 meta 文件可以指向同一份几何文件，例如对同一版图分别配置粗细两档网格，或分别配置整片求解与分块求解。
+
+几何文件与 meta 文件通过导体的名字关联。在底层 Gmsh 几何模型中，每个有物理含义的平面都带有双冒号分隔的四段名称 \code{role::layer::component::primitive}，各段含义见表~\ref{tab:3}。
+
+\begin{longtable}{@{}P{\dimexpr 0.14\linewidth-1.3333\tabcolsep\relax}P{\dimexpr 0.22\linewidth-1.3333\tabcolsep\relax}P{\dimexpr 0.64\linewidth-1.3333\tabcolsep\relax}@{}}
+\caption{四段式几何实体名称的构成}\label{tab:3}\\
+\toprule
+字段 & 取值 & 用途 \\
+\midrule
+\endfirsthead
+\toprule
+字段 & 取值 & 用途 \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\code{role} & \code{metal}、\code{ground}、\code{jj} & \code{metal} 为参与静电求解的导体，在 Palace 中对应一个赋予电位的端子；\code{ground} 为接地金属面，参与边缘网格加密与电位参考，不占电容矩阵行列；\code{jj} 为约瑟夫森结，画入 GDS 但在生成静电网格前剔除 \\[2pt]
+\code{layer} & 整数或层名 & 芯片层标识，按 meta 文件映射到 GDS 的层号与数据类型 \\[2pt]
+\code{component} & 标识符 & 导体名，代表电学上连成一体、处于同一电位的金属 \\[2pt]
+\code{primitive} & 标识符 & 图元注释，用于区分同一导体下的不同多边形面 \\[2pt]
+\end{longtable}
+
+后续各环节均按导体名引用金属结构。具有相同 \code{component} 名的平面自动合并为同一导体；电容矩阵按字典序排列的行列标签、电路模型中结所跨接的节点、谐振腔与外接端口的引用以及分块提取的节点列表，使用的都是这个名字。因此 \code{component} 对应的是一块连通的金属，而不是一个器件。对于结跨接在两块不接地焊盘之间的双导体 transmon，两块焊盘须分别命名，再在电路模型中组合声明为一个比特。若两块焊盘使用同一导体名，静电模型会将其视为同一等势体，相当于将结短路。
+
+下面用最小的两焊盘算例说明两份文件的写法。手写几何文件 \code{two\_pads.geo} 定义两块边长 80 µm、间距 80 µm 的正方形焊盘 \code{A} 和 \code{B}：
+
+\begin{Verbatim}
+SetFactory("OpenCASCADE");
+padA = news;
+Rectangle(padA) = { -120, -40, 0, 80, 80 };
+Physical Surface("metal::1::A::pad") = { padA };
+padB = news;
+Rectangle(padB) = { 40, -40, 0, 80, 80 };
+Physical Surface("metal::1::B::pad") = { padB };
+\end{Verbatim}
+
+对应的 \code{two\_pads.meta.yaml} 给出衬底、真空域、网格、二阶静电求解器和 GDS 图层，并将两块焊盘声明为各自经 10 nH 结电感接地的比特：
+
+\begin{Verbatim}
+schema: quantum-dsl/meta/1
+geo: two_pads.geo
+materials: {substrate: {eps_r: 11.45, thickness_um: 100}}
+airbox:    {top_um: 120, bottom_um: 120, side_um: 80}
+mesh:      {max_size_um: 40, min_size_um: 4}
+solver:    {type: electrostatic, order: 2}
+gds:       {by_role: {metal: {layer: 1, datatype: 0}}}
+circuit_model:
+  qubits:
+    - {name: A, island: A, L_J: 10nH}
+    - {name: B, island: B, L_J: 10nH}
+\end{Verbatim}
+
+运行一次构建，即可在输出目录下得到 GDS 版图、三维网格、Palace 配置文件、\code{manifest.yaml}，以及包含 $2\times 2$ 电容矩阵、两比特能谱参数与耦合强度的 \code{results.yaml}。
+
+\subsection{参数化模板与端口连接}\label{sec:3.3}
+
+对于包含重复单元和定长微波走线的多比特芯片，layout 文件通过参数化模板与端口连接组织版图，使几何尺寸能够由 \ref{sec:4.6}~节的优化算法读写与调整。每个\textbf{模板}由一份在局部坐标下画图的 \code{.geo} 文件和一份声明接口的 YAML 文件组成，接口包含可调参数及默认值、所在图层、结的位置以及对外连接的端口，也可以由若干子模板组合而成。这里要区分两个名称相近的概念：版图中的\textbf{端口}是元件边缘供连线对接的位置，由端面中点、朝外法向和线宽确定，也可按需附加所在图层与等效长度；电路模型中的\textbf{外接端口}则指馈线这类外接匹配负载电阻的导体。
+
+仓库现有八个基础模板：矩形焊盘、接地十字形比特（Xmon）、双导体圆盘形比特、条形耦合器、读出爪、馈线耦合焊盘，以及固定直腿数的蛇形共面波导和按指定长度自动生成的共面波导 \code{cpw\_route}。其中 Xmon 的读出耦合桨、圆盘比特四周的耦合器爪等结构画在比特模板里，其位置与尺寸由比特焊盘尺寸和耦合间隙决定；但这部分金属在电学上不属于比特导体，待连线接入对应端口后，并入所连谐振腔或耦合器的导体。
+
+一份 layout 文件由按顺序执行的步骤列表和收尾的地平面设置组成。每一步是以下三种操作之一：
+
+\begin{enumerate}
+
+\item \textbf{放置元件}：在指定的位置、转角或镜像方式下实例化一个模板；
+
+\item \textbf{连接端口}：在两个端口之间实例化耦合器或共面波导模板。连线在几何对接的同时建立电学连通，走线与两端对接的金属合并为同一个导体。使用 \code{cpw\_route} 时，给定允许走线的区域以及目标几何长度或目标谐振频率，程序自动规划路径并排布蛇形线（算法见 \ref{sec:4.1}~节）；
+
+\item \textbf{插入手写几何}：追加一段手写的 \code{.geo} 脚本，用于绘制对准标记或模板库尚未收录的图形。手写步骤只能新增图形，不能删除或改动已有的面。
+
+\end{enumerate}
+
+所有步骤执行完毕后，对于单面共面波导工艺，程序取导体外包围盒外扩指定边距的大矩形，一次性减去各元件和走线留下的刻蚀缝区域，生成带槽缝的地平面。对于地平面位于另一片芯片上的倒装焊结构，则不生成本片地平面，由计算域顶部间距给出对面芯片地的高度。编译版图的同时，给定了结参数的模板实例会自动登记为电路模型中的比特，按谐振频率定长的连线会自动计算特征阻抗与裸线频率并登记为谐振腔，无需在 meta 文件中重复声明。
+
+\subsection{静态检查}\label{sec:3.4}
+
+三维网格剖分与有限元求解一次耗时数分钟至数小时。由于描述文件是受约束的结构化数据，工具链能够在生成三维网格之前检查配置、连接与几何的一致性，发现错误即终止运行并指出具体位置。
+
+静态检查覆盖三类错误。第一类是语法与单位错误：YAML 中出现未定义的字段名、拼写错误或互斥字段共存，四段式实体名格式不合规定，物理量漏写单位，或者输入参数及求解结果中出现 \code{NaN} 与无穷大。第二类是 layout 文件的几何与连接错误：手写步骤修改或删除了已有图形，存在未归入任何角色的多边形面，模板预留的耦合图形没有连线接入，连线未实际接触端口或两端线宽不一致，以及同一层上不同导体的金属发生接触或重叠造成短路。第三类是电路与边界条件错误：静电模型中有导体未被任何比特、谐振腔、外接端口或浮空列表引用，设计指标、参数优化或门仿真引用了不存在的器件名与参数名，或者求解器设为开放外边界却没有任何接地导体面提供电位参考。相对地，求解完成后某项计算结果超出设计容差或门误差超出上限属于正常的评估结论，工具链将其记录在结果文件中并发出告警，不视为输入错误。
+
+\subsection{同类描述方式对比}\label{sec:3.5}
+
+如 \ref{sec:2.2}~节所述，同类开源工具中用声明式配置文件描述整片芯片版图的主要是 gdsfactory / QPDK。我们将同一个单比特读出电路算例分别用两种方式实现并运行核对，器件包含一个接地 Xmon、一条 7 GHz 半波长共面波导读出腔、一块馈线耦合焊盘和一条直通馈线。在 quantum\_dsl 中，描述文件共 21 行非注释 YAML，其中 layout 文件 9 行、meta 文件 12 行。运行一次构建即可得到 GDS 版图、电容矩阵以及 $E_C$、$f_{01}$、$\alpha$、负载后腔频 $f_r$、$g$、$\chi$、$\kappa / 2\pi$ 和 Purcell 寿命。在 gdsfactory v9.51 / QPDK v0.4.0 中，对应的 \code{.pic.yml} 共 41 行有效配置，该文件本身只生成 GDS 版图。由于其谐振腔单元只接受几何长度参数，而自动布线段长度又随蛇形段位置变化，要使总长度等于 7 GHz 半波长还需另写约 15 行 Python 脚本做 6 轮不动点迭代，后续电容提取与参数计算也需另写脚本。
+
+相较于命令式程序接口，声明式描述主要有三点好处：配置、连接与短路错误可以在生成三维网格前统一静态查出；描述文件本身就是数据，\ref{sec:4.6}~节的版图参数优化可以直接读入并输出普通的 layout 文件与 meta 文件，便于独立复核和比对修改前后的差异；几何尺寸、电路连接与设计容差集中保存在同一处。相应的代价是 YAML 没有循环、条件分支与算术表达式，复杂的单元图形仍要靠模板或手写步骤中的 \code{.geo} 脚本以及共面波导生成算法完成。
+
+最后说明本语言与经典硬件描述语言（hardware description language，HDL，如 Verilog、VHDL）的关系。经典 HDL 包含行为描述与结构描述两层内容：行为描述刻画信号随时钟或事件演化的逻辑，语言自身带有仿真语义并可做逻辑综合；结构描述则给出模块、端口、实例与网表连接。在量子器件领域，Tezak 等~\cite{ref24} 曾针对光量子线路提出基于结构化 VHDL 子集的 QHDL，只描述光学元件与端口之间的连接关系并由此导出开系统哈密顿量与运动方程，不含版图几何。与之相比，quantum\_dsl 不包含时序或脉冲行为语义，含时演化由下游求解器在提取出的哈密顿量上完成。它的模板、端口、实例与电连接机制对应经典 HDL 的结构描述，同时直接纳入了经典数字 HDL 不涉及的平面几何、介质参数、有限元求解配置与设计指标。若与经典集成电路后端文件对照，它相当于把参数化版图单元与布局布线、SPICE 网表、寄生参数提取配置及设计约束四类文件合成了一套共用导体名的描述。

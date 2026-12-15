@@ -1,0 +1,137 @@
+\section{主要符号说明}\label{app:A}
+
+除特别注明外，全文报告的能量与耦合参数均除以普朗克常数 $h$、角频率除以 $2\pi$，统一以频率单位给出。
+
+\begin{longtable}{@{}P{\dimexpr 0.2\linewidth-1.3333\tabcolsep\relax}P{\dimexpr 0.64\linewidth-1.3333\tabcolsep\relax}P{\dimexpr 0.16\linewidth-1.3333\tabcolsep\relax}@{}}
+\caption{主要物理量与符号约定}\label{tab:A1}\\
+\toprule
+符号 & 物理含义 & 常用单位 \\
+\midrule
+\endfirsthead
+\toprule
+符号 & 物理含义 & 常用单位 \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+$C$，$C'$ & 多导体 Maxwell 电容矩阵；变换至结支路差模与共模坐标后的电容矩阵 & $\text{fF}$ \\[2pt]
+$C_{\Sigma,i}$ & 第 $i$ 个比特计入周边环境后的有效电容，$1/[(C')^{-1}]_{ii}$ & $\text{fF}$ \\[2pt]
+$E_{C,i}$，$E_{J,i}$ & 充电能 $e^2/(2hC_{\Sigma,i})$；约瑟夫森能 $(\hbar/2e)^2/(hL_{J,i})$ & $\text{GHz}$ \\[2pt]
+$L_{J,i}$，$d_J$ & 约瑟夫森结的线性电感；直流 SQUID 两结约瑟夫森能不对称度 & $\text{nH}$，— \\[2pt]
+$\hat n_i$，$\hat\varphi_i$，$n_g$ & 库珀对数算符；结两端超导相位差算符；环境偏置电荷 & — \\[2pt]
+$N$，$d_c$ & 单比特保留的本征能级数（默认 $5$）；门保真度计算子空间维数（单比特取 $2$，两比特取 $4$） & — \\[2pt]
+$f_{01}$，$f_{12}$ & 比特基态至第一激发态、第一至第二激发态的跃迁频率 & $\text{GHz}$ \\[2pt]
+$\alpha$ & 比特非谐性，$f_{12} - f_{01}$ & $\text{MHz}$ \\[2pt]
+$\beta_{ij}$ & 仅由几何决定的无量纲电容耦合系数 & — \\[2pt]
+$J_{ij}$ & 比特间电荷—电荷耦合能，$8\beta_{ij}\sqrt{E_{C,i}E_{C,j}}$ & $\text{MHz}$ \\[2pt]
+$g_{ij}$，$g_{qr}$ & 比特间交换耦合强度；比特与读出腔耦合强度（上下文明确时均简记为 $g$） & $\text{MHz}$ \\[2pt]
+$\zeta$ & 两比特静态 ZZ 耦合，$(E_{11} - E_{10} - E_{01} + E_{00})/h$ & $\text{MHz}$ \\[2pt]
+$f_{\mathrm{bare}}$，$f_r$ & 谐振腔画线裸频率；计入耦合电容负载后的谐振腔频率 & $\text{GHz}$ \\[2pt]
+$\Delta_{qr}$ & 比特与读出腔失谐，$f_{01} - f_r$ & $\text{GHz}$ \\[2pt]
+$\chi_0$，$\chi_1$，$\chi$ & 比特处于 $\lvert 0\rangle$、$\lvert 1\rangle$ 时读出腔的频移；单边色散位移 $(\chi_1 - \chi_0)/2$ & $\text{MHz}$ \\[2pt]
+$\kappa$，$\kappa/2\pi$ & 读出腔能量衰减率；读出腔半高全宽线宽 & $\text{s}^{-1}$，$\text{MHz}$ \\[2pt]
+$\Gamma_P$，$T_{1,\mathrm{Purcell}}$ & 单模 Purcell 能量弛豫速率与对应弛豫寿命上限 & $\text{s}^{-1}$，$\mu\text{s}$ \\[2pt]
+$Z_0$，$v_p$ & 共面波导特征阻抗与导波相速度 & $\Omega$，$\text{m/s}$ \\[2pt]
+$R$，$\Delta L$，$d$ & 共面波导弯曲半径；单个蛇形块增加的路径长度；倒装焊芯片真空间隙 & $\mu\text{m}$ \\[2pt]
+$F$，$t_g$ & 含泄漏的计算子空间平均门保真度；量子门总时长 & —，$\text{ns}$ \\[2pt]
+$\beta_D$，$\delta_0$ & DRAG 脉冲正交导数项无量纲系数；驱动相对比特跃迁的常失谐角频率 & —，$\text{rad/ns}$ \\[2pt]
+$\Delta_{ct}$ & 交叉共振门中控制比特与目标比特的跃迁频率差，$f_c - f_t$ & $\text{MHz}$ \\[2pt]
+\end{longtable}
+
+\section{项目历程}\label{app:B}
+
+表~\ref{tab:B1} 按时间顺序列出本项目立项执行期（2025 年 9 月—2026 年 9 月）及结题整理阶段（2026 年 10 月—12 月）的主要工作。
+
+\begin{longtable}{@{}P{\dimexpr 0.2\linewidth-1.0000\tabcolsep\relax}P{\dimexpr 0.8\linewidth-1.0000\tabcolsep\relax}@{}}
+\caption{项目各阶段主要工作}\label{tab:B1}\\
+\toprule
+时间 & 主要工作内容 \\
+\midrule
+\endfirsthead
+\toprule
+时间 & 主要工作内容 \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+2025.10 — 2025.12 & 超导量子电路基础理论与软件工具学习 \\[2pt]
+2026.03 & 参照 scqubits 编写电路量子化原型程序；学习经典硬件描述语言 Verilog 与 Verilog-A \\[2pt]
+2026.04 — 2026.05 & 分两组试用 Qiskit Metal 与 KQCircuits 绘制 $2\times 2$ 比特阵列，梳理现有工具的信息割裂问题；调研串扰标定的贝叶斯优化方法 \\[2pt]
+2026.04 — 2026.07 & 完成第一版描述语言原型：将 YAML 描述经中间表示转换为 Qiskit Metal 设计，打通 Gmsh 与 Palace 电容提取至哈密顿量计算流程 \\[2pt]
+2026.07 — 2026.08 & 以 Sung 等 2021 年可调耦合器器件检验整片二阶电容提取；脱离 Qiskit Metal 重写为现行第二版架构 \\[2pt]
+2026.09 & 建立参数化模板库与版图编排器；完成 Chen 等 2025 年倒装焊阵列建模与定长共面波导生成算法 \\[2pt]
+2026.10 & 将色散读出电路纳入逆电容模型；实现基于有限元在环迭代的版图参数优化；接入 SuperGrad 完成门仿真与文献复现；完成同类开源工具实测对比、WM1 芯片预测与全波本征模交叉验证 \\[2pt]
+2026.11 — 2026.12 & 整理各环节验证数据，撰写并修订结题报告 \\[2pt]
+\end{longtable}
+
+第一版原型建立在 Qiskit Metal 之上，2026 年 8 月重写为现行架构主要基于三点工程原因。第一，Qiskit Metal 依赖链在新版 Python 环境下难以安装维护。第二，早期原型将平面金属拉伸为有限厚度薄板再从真空体中做三维布尔减法，共面布尔运算在复杂版图上容易失败，人为板厚还会引入约 $1\%$ 的系统正偏。第三，早期原型存在多处未声明导体被默认接地的隐式路径。现行版本以 Gmsh 几何内核为底层，采用零厚度导体面嵌入建模，并为每项功能建立了成文规范与回归测试。
+
+\section{数据与结果索引}\label{app:C}
+
+本报告的源代码、核心验证文档与主要算例位于公开代码仓库中，表~\ref{tab:C1} 中的相对路径以仓库根目录为准，代码基线对应提交 \code{3abdc30}。另有两项测试记录保存在项目成员本地归档目录而未随代码入库：一是 2026 年 10 月完成的同类开源工具部署对比与 SQuADDS WM1 芯片预测记录（\code{compare/}）；二是第~\ref{sec:6}~章算例修改上游指标后的 v2、v3 两轮输入与输出文件（\code{build/xp\_tune\_v2/}、\code{build/xp\_tune\_v3/}，仓库 \code{examples/} 收录了初始版图与 v1 优化配置，在其上修改目标频率与耦合数值运行 \code{quantum\_dsl.tune} 即可复现 v2 与 v3）。
+
+\begin{longtable}{@{}P{\dimexpr 0.38\linewidth-1.0000\tabcolsep\relax}P{\dimexpr 0.62\linewidth-1.0000\tabcolsep\relax}@{}}
+\caption{各章节主要数据、算例与代码出处索引}\label{tab:C1}\\
+\toprule
+章节与内容 & 仓库文件与数据出处 \\
+\midrule
+\endfirsthead
+\toprule
+章节与内容 & 仓库文件与数据出处 \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+代码规模与自动化测试（\ref{sec:1.3}~节、附录~\ref{app:D}） & \code{src/quantum\_dsl/}（18 个模块）；\code{tools/}（7 个脚本）；\code{tests/}（103 条测试用例） \\[2pt]
+同类开源工具部署与 WM1 芯片预测（\ref{sec:2.2}、\ref{sec:4.6}、\ref{sec:5.1}、\ref{sec:5.3}~节） & 2026 年 10 月实测对比记录 \code{compare/\textless{}工具名\textgreater{}/REPORT.md} 与 \code{wm1\_blind.csv}（存于项目成员本地归档目录，未入库） \\[2pt]
+语言语法、模板库与静态检查（第~\ref{sec:3}~章） & \code{src/quantum\_dsl/\{geo,meta,layout,cells,gds\}.py}；\code{examples/lib/}；\code{docs/SPEC.md}；\code{examples/two\_pads.*} \\[2pt]
+共面波导的解析公式与自动生成（\ref{sec:4.1}~节） & \code{src/quantum\_dsl/\{cpw,route\}.py}；\code{docs/design/auto-route.md}；\code{examples/cpw\_route\_demo.*}；\code{tools/route\_gallery.py} \\[2pt]
+静电有限元、自适应加密与运行开销（\ref{sec:4.2}、\ref{sec:5.1}~节、附录~\ref{app:D}） & \code{src/quantum\_dsl/\{mesh,palace,assemble\}.py}；\code{docs/physics/\{electrostatics,validation\}.md} \\[2pt]
+电路量子化、读出参数与本征模交叉验证（\ref{sec:4.3}、\ref{sec:4.4}、\ref{sec:5.2}~节） & \code{src/quantum\_dsl/circuit\_model.py}；\code{docs/physics/circuit.md}；\code{tools/eigen\_check.py}；\code{tests/test\_eigen\_check.py} \\[2pt]
+Sung 等 2021 器件对比（\ref{sec:5.3}~节） & \code{examples/sung\_2021\_device.*}；\code{examples/sung\_2021\_xmon*}；\code{docs/physics/validation.md} 第 12 节 \\[2pt]
+Chen 等 2025 倒装焊器件对比（\ref{sec:5.3}~节） & \code{examples/chen\_2025\_\{cross,3x3\}.*}；\code{docs/design/paper-chen2025-geometry.md}；\code{docs/physics/validation.md} 第 13 节 \\[2pt]
+门仿真与 Gambetta 等 2011 复现（\ref{sec:4.5}、\ref{sec:5.4}~节） & \code{src/quantum\_dsl/gates.py}；\code{tools/gambetta2011.py}；\code{tests/test\_gates.py}；\code{docs/physics/gates.md} 第 15.1 节 \\[2pt]
+版图参数优化与数值波动测量（\ref{sec:4.6}~节） & \code{src/quantum\_dsl/tune.py}；\code{examples/xmon\_\{readout,feedline\}\_tune.meta.yaml}；\code{docs/physics/circuit.md} 第 8.1 节 \\[2pt]
+两比特芯片迭代算例与旁观串扰（第~\ref{sec:6}~章） & \code{examples/xmon\_pair.meta.yaml}；\code{examples/xmon\_pair\_tune.meta.yaml}（v1）；本地归档 \code{build/xp\_tune\_\{v2,v3\}/} 与 \code{build/sprint/crosstalk/}；\code{tools/crosstalk\_1q.py}；\code{docs/physics/gates.md} 第 15、15.2 节 \\[2pt]
+\end{longtable}
+
+\section{软件环境与运行说明}\label{app:D}
+
+工具链运行环境为 Python 3.13，几何与网格依赖 \code{gmsh}、\code{gdstk}、\code{shapely}，静电有限元求解依赖 Palace 0.16（MPI 并行编译版本），量子门含时演化与脉冲优化作为可选扩展依赖 \code{supergrad} 与 \code{jax}（通过 \code{pip install -e '.[gates]'} 安装）。在 WSL 环境下运行任何基于 OpenMPI 的程序（含 Palace）须设置环境变量 \code{HWLOC\_COMPONENTS=-gl}，调用 \code{quantum\_dsl.build} 时程序会自动注入该变量。
+
+仓库核心包 \code{src/quantum\_dsl/} 共包含 18 个 Python 模块、5 518 行代码（含文档字符串与注释），另在 \code{tools/} 下提供 6 个 Python 辅助脚本与 1 个远程求解 Shell 脚本（共 2 051 行，其中 Python 2 017 行、Shell 34 行）。自动化测试套件 \code{tests/} 共包含 103 条测试用例：默认环境下 98 条通过（耗时约 $5\;\text{min}$），5 条需要调用外部大规模 Palace 求解器或远程大内存节点的实测用例默认跳过，通过环境变量按需开启。常用验证与构建命令如下：
+
+\begin{Verbatim}
+# 运行常规回归测试套件（98 通过，5 跳过）
+python -m pytest tests/ -q
+
+# 开启 Palace 求解器运行两焊盘端到端基准测试
+QDSL_RUN_PALACE=1 python -m pytest tests/test_live.py -k two_pads -q
+
+# 一次正向构建：版图编译 → GDS → 三维网格 → Palace 静电求解 → 哈密顿量 → 门脉冲优化
+python -c "from quantum_dsl import build; build('examples/xmon_pair.meta.yaml', 'build/xp', solve=True)"
+
+# 按目标指标自动迭代优化版图，并在收敛版图上运行门仿真
+python -c "from quantum_dsl import tune; tune('examples/xmon_pair_tune.meta.yaml', 'build/xp_tune')"
+\end{Verbatim}
+
+不同规模算例在二阶有限元设置下的 Palace 静电求解实测计算资源开销汇总于表~\ref{tab:D1}，可作为网格尺寸与硬件内存配置的参考预算。
+
+\begin{longtable}{@{}P{\dimexpr 0.26\linewidth-1.6667\tabcolsep\relax}P{\dimexpr 0.1\linewidth-1.6667\tabcolsep\relax}P{\dimexpr 0.17\linewidth-1.6667\tabcolsep\relax}P{\dimexpr 0.1\linewidth-1.6667\tabcolsep\relax}P{\dimexpr 0.13\linewidth-1.6667\tabcolsep\relax}P{\dimexpr 0.24\linewidth-1.6667\tabcolsep\relax}@{}}
+\caption{不同规模算例的 Palace 二阶静电求解资源开销实测值}\label{tab:D1}\\
+\toprule
+算例与网格配置 & 导体端子数 & 网格规模或自由度数 & MPI 进程数 & 内存峰值 & 墙钟时间与运行平台 \\
+\midrule
+\endfirsthead
+\toprule
+算例与网格配置 & 导体端子数 & 网格规模或自由度数 & MPI 进程数 & 内存峰值 & 墙钟时间与运行平台 \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\code{two\_pads}，网格 40/4 & $2$ & $25.6$ 万自由度 & $4$ & $< 3\;\text{GB}$ & 约 $2\;\text{min}$（本地工作站） \\[2pt]
+\code{chen\_2025\_cross}（不含读出爪），网格 100/4 & $18$ & $334$ 万未知量 & $24$ & $28.6\;\text{GB}$ & 约 $19\;\text{min}$（64 核 $128\;\text{GB}$ 服务器） \\[2pt]
+\code{chen\_2025\_cross}（含读出爪 R11），网格 100/4 & $19$ & $360$ 万个四面体 & $28$ & $41.8\;\text{GB}$ & 约 $25\;\text{min}$（64 核 $128\;\text{GB}$ 服务器） \\[2pt]
+\code{chen\_2025\_3x3} 完整阵列，网格 100/4 & $42$ & $812$ 万未知量 & $32$ & $69.2\;\text{GB}$ & $86\;\text{min}$（64 核 $128\;\text{GB}$ 服务器） \\[2pt]
+\code{sung\_2021\_device}，网格 80/2 & $6$ & $1\,850$ 万未知量 & $32$ & $154\;\text{GB}$ & $20\;\text{min}$（96 核 $384\;\text{GB}$ 服务器） \\[2pt]
+\end{longtable}
