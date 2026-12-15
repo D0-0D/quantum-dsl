@@ -15,6 +15,7 @@ FACES = "".join(f'@font-face{{font-family:{n};src:url("{FONTS}/{f}");{x}}}' for 
     ("RMono", "consola.ttf", "")))
 
 tex = "".join(p.read_text(encoding="utf-8") for p in (HERE / "sections").glob("*.tex"))
+(HERE / "fig").mkdir(exist_ok=True)
 for name in sorted(set(re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{fig/([^}]+)\.pdf\}", tex))):
     src, dst = HERE.parent / f"fig/{name}.svg", HERE / f"fig/{name}.pdf"
     if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
