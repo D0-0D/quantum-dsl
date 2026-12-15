@@ -1,0 +1,11 @@
+% 图 1 设计自动化流程
+\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \i/\no/\name in {0/①/设计\\指标, 1/②/架构与\\频率分配, 2/③/元件\\与版图, 3/④/电磁\\仿真,
+  4/⑤/参数提取\\与量子化, 5/⑥/门与脉冲\\仿真, 6/⑦/指标核对\\与迭代, 7/⑧/掩模版\\输出}
+  \node[box,minimum width=16.4mm,minimum height=14.5mm] (n\i) at (21*\i,0) {\no\\\name};
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {0,...,6} \draw[->] (n\i) -- (n\j);
+% 迭代回路
+\draw[->,back] ([xshift=-2mm]n6.north) -- ++(0,5) -| (n2.north) node[pos=0.25,above,inner sep=0.6mm] {单器件参数有偏差：调整几何尺寸};
+\draw[->,back] ([xshift=2mm]n6.north) -- ++(0,11) -| (n1.north) node[pos=0.25,above,inner sep=0.6mm] {能级近简并或门串扰：重新分配频率，调整目标耦合强度};
+\draw[->,back] (21,18.25) -| (n0.north);
+\end{tikzpicture}

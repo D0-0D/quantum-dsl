@@ -46,6 +46,22 @@
   }
 \ExplSyntaxOff
 
+% 插图: TikZ 直接画成印刷尺寸, 不缩放; 字体与正文相同, 字号 8—9 pt
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{figblue}{HTML}{0072B2}
+\definecolor{figred}{HTML}{D55E00}
+\tikzset{
+  every picture/.append style={line width=0.4pt,font=\footnotesize,>={Stealth[length=1.6mm,width=1.2mm]}},
+  box/.style={draw,align=center,inner sep=1mm,execute at begin node=\linespread{1.05}\selectfont},
+  note/.style={font=\scriptsize,align=center,text=black!65,inner sep=0.8mm,execute at begin node=\linespread{1.05}\selectfont},
+  opt/.style={densely dashed},
+  back/.style={draw=figred,text=figred},
+  cpw/.style={draw=figblue,line width=1.1pt},
+  dim/.style={{Stealth[length=1.2mm,width=0.9mm]}-{Stealth[length=1.2mm,width=0.9mm]},line width=0.3pt},
+  ext/.style={draw=black!45,line width=0.25pt},
+}
+
 % 尚未迁移的部分
 \newcommand\pending[1]{\par（#1）\par}
 

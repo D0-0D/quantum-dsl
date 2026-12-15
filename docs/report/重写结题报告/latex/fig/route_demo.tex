@@ -1,0 +1,17 @@
+% 图 5 四种约束下的走线。坐标见 route_data.py
+\begin{tikzpicture}[x=0.0308mm,y=0.0308mm]
+\foreach \i/\p/\s/\om/\t in {
+ 0/\DemoPathA/\DemoSkelA/{(180,-720) rectangle (1000,100)}/{（a）横竖走线，$R=40\;\mu$m},
+ 1/\DemoPathB/\DemoSkelB/{(180,-720)--(1000,-720)--(1000,-300)--(700,-300)--(700,100)--(180,100)--cycle}/{（b）缺角区域，$R=40\;\mu$m},
+ 2/\DemoPathC/\DemoSkelC/{(180,-720) rectangle (1000,100)}/{（c）自由角度，$R=40\;\mu$m},
+ 3/\DemoPathD/\DemoSkelD/{(180,-720) rectangle (1000,100)}/{（d）最大半径，$R=70\;\mu$m}}
+{\begin{scope}[shift={(1362*\i,0)}]
+  \draw \om;
+  \draw[figred,line width=0.6pt] \s;
+  \draw[figblue,line width=0.87pt] \p;
+  \fill[black!70] \DemoMetal;
+  \node[anchor=north] at (450,-1110) {\t};
+\end{scope}}
+\node at (940,40) {$\Omega$};
+\draw[line width=1pt] (-170,-1040) -- node[above,inner sep=0.8mm,font=\scriptsize] {$500\;\mu$m} (330,-1040);
+\end{tikzpicture}

@@ -4,12 +4,12 @@
 
 quantum\_dsl 的设计遵循三条原则。第一，同一份芯片描述贯穿全部环节，从版图输出、三维网格剖分、静电求解、电路量子化到门仿真和版图参数优化均读取同一份输入，避免在不同软件之间手工传递参数。第二，描述本身是结构化数据而非逐步执行的程序，参数优化算法可以直接读取、修改并写出新的描述文件。每次运行都会生成校验清单 \code{manifest.yaml}，记录全部输入与输出文件的 SHA-256 校验和，使计算结果可追溯到精确的输入。第三，必填参数与电学连接关系均须显式声明，工具链在生成三维网格之前统一检查描述的完整性与一致性。
 
-图~\ref{fig:2} 给出了输入文件与工具链的总体数据流。一颗芯片由一份几何文件与一份 YAML 格式的 meta 文件（\code{*.meta.yaml}）共同描述。几何文件定义芯片表面的二维平面图形，提供两种写法：一种是用开源网格软件 Gmsh~\cite{ref9} 的 \code{.geo} 脚本直接绘制；另一种是用 YAML 编写 layout 文件（\code{*.layout.yaml}），通过参数化模板与端口连接拼装版图。layout 文件编译后同样生成 Gmsh 平面几何模型，因此两种写法共用后续全部流程。meta 文件给出图层映射、衬底材料、计算域与网格设置、电路元件参数及设计指标，两份文件之间通过导体的名字建立关联。对照 \ref{sec:2.1}~节的八个阶段，表~\ref{tab:2} 列出了语言在各阶段中的主要字段、工具链操作与输出产物。
+图~\ref{fig:2} 给出了输入文件与工具链的总体数据流。一颗芯片由一份几何文件与一份 YAML 格式的 meta 文件（\code{*.meta.yaml}）共同描述。几何文件定义芯片表面的二维平面图形，提供两种写法：一种是用开源网格软件 Gmsh~\cite{ref9} 的 \code{.geo} 脚本直接绘制；另一种是用 YAML 编写 layout 文件（\code{*.layout.yaml}），通过参数化模板与端口连接拼装版图。layout 文件编译后同样生成 Gmsh 平面几何模型，因此两种写法共用后续全部流程。meta 文件给出图层映射、衬底材料、计算域与网格设置、电路元件参数及设计指标，两份文件之间通过导体的名字建立关联。静电求解得到的电容矩阵写入 \code{results.yaml}；电路量子化读取电容矩阵，写回哈密顿量参数与核对结果；门仿真再读取哈密顿量参数，写回门误差。启用版图参数优化时，程序按核对结果修改两份输入文件，再从头计算。对照 \ref{sec:2.1}~节的八个阶段，表~\ref{tab:2} 列出了语言在各阶段中的主要字段、工具链操作与输出产物。
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=\linewidth]{fig/dsl_pipeline.pdf}
-\caption{quantum\_dsl 的输入文件与工具链总体数据流。深蓝实线为必选正向流程，蓝灰细线为 meta 文件向各环节供给的配置项，虚线框为按需启用的可选分支，底部灰色虚线为版图参数优化的迭代回路。}\label{fig:2}
+\input{fig/dsl_pipeline}
+\caption{quantum\_dsl 的总体数据流。蓝色为各环节从 meta 文件读取的字段，虚线为可选环节。}\label{fig:2}
 \end{figure}
 
 \begin{longtable}{@{}P{\dimexpr 0.12\linewidth-1.5000\tabcolsep\relax}P{\dimexpr 0.28\linewidth-1.5000\tabcolsep\relax}P{\dimexpr 0.36\linewidth-1.5000\tabcolsep\relax}P{\dimexpr 0.24\linewidth-1.5000\tabcolsep\relax}@{}}
@@ -30,10 +30,10 @@ quantum\_dsl 的设计遵循三条原则。第一，同一份芯片描述贯穿�
 ⑤ 参数提取与量子化 & \code{circuit\_model}：\code{qubits}、\code{resonators}、\code{ports}、\code{floating} & 建立集总振子模型，对角化单比特与两比特哈密顿量，计算耦合强度、静态 ZZ 耦合与色散读出参数 & \code{results.yaml} 的 \code{hamiltonian} 段 \\[2pt]
 ⑥ 门与脉冲仿真 & \code{gates}：门类型、作用比特、门时长 \code{t\_gate}、误差上限 \code{max\_error} & 按需调用 SuperGrad 在多能级哈密顿量上求解含时演化并优化控制脉冲参数，计算平均门保真度与泄漏 & \code{results.yaml} 的 \code{gates} 段 \\[2pt]
 ⑦ 指标核对与迭代 & \code{tune}：可调几何参数或结参数、目标项、幂律指数与取值范围 & 针对 layout 文件反复运行静电求解与电路量子化，更新结参数与几何尺寸，直至各目标项全部进入容差；配置了门仿真时最后在终版哈密顿量上运行一次 & 优化后的 layout 文件与 meta 文件、\code{tune.yaml}、终版 \code{results.yaml} \\[2pt]
-⑧ 掩模版输出 & \code{layers} 或 \code{gds}：芯片层或几何角色到 GDS 层号与数据类型的映射 & 配置了图层映射时，将平面多边形按层导出为 GDS 版图并生成预览图 & \code{\textless{}name\textgreater{}.gds}、\code{\textless{}name\textgreater{}.gds.png} \\[2pt]
+⑧ 掩模版输出 & \code{layers} 或 \code{gds}：芯片层或几何角色到 GDS 层号与数据类型的映射 & 配置了图层映射时，将平面图形按层转为多边形（整圆取 180 段），导出 GDS 版图并生成预览图 & \code{\textless{}name\textgreater{}.gds}、\code{\textless{}name\textgreater{}.gds.png} \\[2pt]
 \end{longtable}
 
-工具链以 Python 包的形式提供三个主要入口。单次构建函数 \code{build} 按顺序完成版图编译、掩模版导出、三维网格与静电求解、电路量子化、指标核对以及可选的门仿真，将产物写入同一目录。已有电路求解结果时，也可单独调用门仿真函数 \code{simulate\_gates} 评估不同的门时长或脉冲配置，无需重新运行有限元求解。版图参数优化函数 \code{tune} 则围绕“版图—静电仿真—电路量子化—指标核对”回路自动调节版图尺寸与约瑟夫森结参数~\cite{ref4,ref18}。\ref{sec:2.1}~节中的阶段 ②（架构与频率分配）不在本语言范围内，目标频率由设计者在指标中给出。各阶段的物理假设与局限性集中在 \ref{sec:7.2}~节说明。
+工具链以 Python 包的形式提供三个主要入口。单次构建函数 \code{build} 按顺序完成版图编译、GDS 导出、三维网格与静电求解、电路量子化、指标核对以及可选的门仿真，将产物写入同一目录。已有电路求解结果时，也可单独调用门仿真函数 \code{simulate\_gates} 评估不同的门时长或脉冲配置，无需重新运行有限元求解。版图参数优化函数 \code{tune} 则围绕“版图—静电仿真—电路量子化—指标核对”回路自动调节版图尺寸与约瑟夫森结参数~\cite{ref4,ref18}。\ref{sec:2.1}~节中的阶段 ②（架构与频率分配）不在本语言范围内，目标频率由设计者在指标中给出。各阶段的物理假设与局限性集中在 \ref{sec:7.2}~节说明。
 
 \subsection{基本语法与命名规则}\label{sec:3.2}
 

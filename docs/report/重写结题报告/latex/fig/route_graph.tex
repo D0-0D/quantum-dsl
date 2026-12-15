@@ -1,0 +1,33 @@
+% 图 3 骨架搜索的三步。坐标见 route_data.py
+\begin{tikzpicture}[x=0.0667mm,y=0.0667mm]
+\newcommand\graphbase[1]{%
+  \fill[black!14] (200,0) rectangle (260,300) (460,200) rectangle (520,500);
+  \draw (0,0)--(200,0)--(200,300)--(260,300)--(260,0)--(720,0)--(720,500)--(520,500)--(520,200)--(460,200)--(460,500)--(0,500)--cycle;
+  \node[anchor=north] at (360,-25) {#1};}
+\newcommand\graphports{%
+  \draw[line width=1.4pt] (75,20)--(125,20) (595,480)--(645,480);}
+% (a) 固定形状
+\graphbase{（a）尝试固定形状}
+\draw[black!55,line width=0.7pt] \GraphTries;
+\foreach \x/\y in {230/140,230/250,490/250,490/360}
+  \draw[figred,line width=1pt] (\x-14,\y-14)--(\x+14,\y+14) (\x-14,\y+14)--(\x+14,\y-14);
+\draw[line width=0.7pt] (100,20)--(100,100) (620,400)--(620,480);
+\fill (100,100) circle[radius=0.6mm] node[left,inner sep=1mm] {$s_2$} (620,400) circle[radius=0.6mm] node[right,inner sep=1mm] {$e_2$};
+\graphports
+% (b) 通道图
+\begin{scope}[shift={(870,0)}]
+\graphbase{（b）在通道图上搜索}
+\draw[black!35,line width=0.3pt] \GraphTracks;
+\draw[figred,line width=1pt] \GraphPoly;
+\foreach \x/\y in \GraphCorners \fill[figred] (\x,\y) circle[radius=0.6mm];
+\fill (100,100) circle[radius=0.6mm] (620,400) circle[radius=0.6mm];
+\graphports
+\end{scope}
+% (c) 骨架
+\begin{scope}[shift={(1740,0)}]
+\graphbase{（c）拐角换成圆弧}
+\draw[figblue!22,line width=1.467mm] \GraphPath;
+\draw[cpw] \GraphPath;
+\graphports
+\end{scope}
+\end{tikzpicture}

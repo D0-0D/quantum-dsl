@@ -1,0 +1,29 @@
+% 图 2 输入文件与数据流
+\begin{tikzpicture}[x=1mm,y=1mm,
+  stage/.style={box,minimum width=22.5mm,minimum height=13mm},
+  key/.style={font=\scriptsize\ttfamily,align=left,anchor=west,inner sep=0.7mm,execute at begin node=\linespread{1.0}\selectfont}]
+\node[stage,fill=black!6] (geo) at (0,0) {几何文件\\[-0.5mm]{\scriptsize\ttfamily .geo} {\scriptsize 或}\\[-0.5mm]{\scriptsize\ttfamily .layout.yaml}};
+\node[stage,fill=black!6] (meta) at (0,25) {meta 文件\\[-0.5mm]{\scriptsize\ttfamily .meta.yaml}};
+\node[stage] (lay) at (27.6,0) {版图编译\\与静态检查};
+\node[stage] (msh) at (55.2,0) {三维网格\\与求解配置};
+\node[stage] (pal) at (82.8,0) {Palace\\静电求解};
+\node[stage] (cir) at (110.4,0) {电路量子化\\与指标核对};
+\node[stage,opt] (gat) at (138,0) {门与脉冲\\仿真};
+\draw[->] (geo)--(lay); \draw[->] (lay)--(msh); \draw[->] (msh)--(pal); \draw[->] (pal)--(cir); \draw[->,opt] (cir)--(gat);
+% meta 文件供给的字段
+\draw[figblue] (meta.east) -- (110.4,25);
+\draw[figblue,opt] (110.4,25) -- (138,25);
+\foreach \n/\k in {lay/{layers\\materials},msh/{materials\\airbox\\mesh\\solver},cir/{circuit\_model\\targets}}
+  \draw[->,figblue] (\n |- 0,25) -- node[key,pos=0.42] {\k} (\n.north);
+\draw[->,figblue,opt] (138,25) -- node[key,pos=0.42] {gates} (gat.north);
+% 产物
+\node[stage,opt,minimum height=9.5mm] (gds) at (27.6,-19.9) {GDS 版图};
+\draw[->,opt] (lay)--(gds);
+\draw[fill=black!6] (71.55,-25.5) rectangle (149.25,-14.25);
+\node[anchor=south,inner sep=0.5mm,font=\scriptsize] at (110.4,-25.2) {结果文件 \texttt{results.yaml}};
+\foreach \n/\k/\s in {pal/capacitance/->,cir/{hamiltonian, validation}/<->,gat/gates/{<->,opt}}
+{ \expandafter\draw\expandafter[\s] (\n.south) -- (\n |- 0,-14.25); \node[font=\scriptsize\ttfamily,anchor=north,inner sep=0.8mm] at (\n |- 0,-14.8) {\k}; }
+% 版图参数优化
+\draw[back,opt,->] (110.4,-25.5) -- (110.4,-32.5) -| (-15,0) node[pos=0.25,above,inner sep=0.7mm] {版图参数优化：按指标偏差更新几何尺寸与结参数} -- (geo.west);
+\draw[back,opt,->] (-15,0) |- (meta.west);
+\end{tikzpicture}

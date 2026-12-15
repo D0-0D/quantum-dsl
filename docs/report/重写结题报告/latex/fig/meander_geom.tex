@@ -1,0 +1,30 @@
+% 图 4 非对称蛇形线。坐标见 route_data.py
+\begin{tikzpicture}[x=0.124mm,y=0.124mm]
+% (a) 几何参数
+\draw[ext,densely dashed] (130,0)--(450,0);
+\draw[cpw] \MeanderPath;
+\fill (0,0) circle[radius=0.6mm] node[above,inner sep=1mm] {$A$} (\MS,0) circle[radius=0.6mm] node[above,inner sep=1mm] {$B$};
+\foreach \c/\y/\n in {210/\MuA/1,290/-\MuB/2,370/\MuC/3}
+ { \fill (\c,\y) circle[radius=0.35mm]; \draw[dim] (\c,0) -- node[right,inner sep=0.5mm] {$u_\n$} (\c,\y); }
+\draw[->,line width=0.3pt] (370,\MuC) -- node[below right,inner sep=0.2mm,pos=0.35] {$R$} ++(45:40);
+\foreach \x in {0,130,450,\MS} \draw[ext] (\x,-6) -- (\x,-158);
+\draw[dim] (0,-150) -- node[below] {$\ell_{\mathrm{in}}$} (130,-150);
+\draw[dim] (130,-150) -- node[below] {$2nR$} (450,-150);
+\draw[dim] (450,-150) -- node[below] {$\ell_{\mathrm{out}}$} (\MS,-150);
+\node[anchor=north] at (300,-192) {（a）几何参数（$n=4$）};
+% (b) 适应区域
+\begin{scope}[shift={(700,0)}]
+\fill[black!14] (0,\Mtopa) -- (\Mstep,\Mtopa) -- (\Mstep,\Mtopb) -- (\MS,\Mtopb) -- ++(0,18) -| ([xshift=-2.2mm]\Mstep,\Mtopa+18) -- (0,\Mtopa+18) -- cycle
+  (0,\Mbot) rectangle (\MS,\Mbot-18);
+\draw (0,\Mtopa) -- (\Mstep,\Mtopa) -- (\Mstep,\Mtopb) -- (\MS,\Mtopb) (0,\Mbot) -- (\MS,\Mbot);
+\draw[black!50,line width=0.7pt] \MeanderMin;
+\draw[figred,line width=0.7pt] \MeanderMax;
+\draw[cpw] \MeanderPath;
+\fill (0,0) circle[radius=0.6mm] node[above,inner sep=1mm] {$A$} (\MS,0) circle[radius=0.6mm] node[above,inner sep=1mm] {$B$};
+\node[anchor=west] at (10,100) {$\Omega$};
+\node[anchor=west,text=figred] at (412,\MuMaxC) {$\lambda=1$};
+\node[anchor=west,text=figblue] at (412,\MuC) {$0<\lambda<1$};
+\node[anchor=west,text=black!65] at (412,52) {$\lambda=0$};
+\node[anchor=north] at (300,-192) {（b）适应走线区域};
+\end{scope}
+\end{tikzpicture}
