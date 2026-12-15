@@ -3,7 +3,7 @@
 
 config 骨架 = 回归锚配方 (docs/physics.md §5):
 ``Model.L0 = 1e-6`` 是仓库里**唯一**的 µm→m 换算点 (网格坐标 µm, 别处不乘
-不除); ``Solver.Order = 2`` 是承重件 (同网格 order 1 实测偏 +7.3%); 场输出
+不除); ``Solver.Order = 2`` 不要改 (同网格 order 1 实测偏 +7.3%); 场输出
 默认关 (电容工作流只消费 terminal-C.csv)。
 
 外边界两种口径 (meta ``solver.outer_boundary``):
@@ -130,7 +130,7 @@ def palace_config(mesh, meta, out, output: str = "postpro") -> dict:
         ]},
         "Boundaries": {
             "Ground": {"Attributes": ground_attrs},
-            # Index = C 矩阵行列号 (1 起); 顺序 = mesh.labels, 唯一真相源。
+            # Index = C 矩阵行列号 (1 起); 顺序 = mesh.labels。
             "Terminal": [
                 {"Index": i + 1, "Attributes": [mesh.conductor_groups[c]]}
                 for i, c in enumerate(mesh.labels)],

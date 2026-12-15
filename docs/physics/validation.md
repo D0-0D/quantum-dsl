@@ -76,7 +76,7 @@ Chen et al. 2025（Nat. Phys. 21, 1489）的器件是 flip-chip 结构。比特�
 
 ### carrier chip 的地怎么写
 
-描述 carrier chip 的地不需要新的语法。在 meta 文件里写 `ground: none`、`airbox.top_um = d`，并保持 `solver.outer_boundary: ground`（默认值），airbox 的顶面 z = +d 就成了接地面，它就是 carrier chip。
+有两种写法。本节和 §13.1、§13.2 用简化写法：在 meta 文件里写 `ground: none`、`airbox.top_um = d`，并保持 `solver.outer_boundary: ground`（默认值），airbox 的顶面 z = +d 就成了接地面，它就是 carrier chip。需要画载片上的走线时，可用 `materials.carrier` 加 `layers.<id>.z_um = gap_um` 画出显式载片地与走线（见 §3），没有载片开槽图案时两种写法结果一致。
 
 `outer` 这一组边界是 airbox 的整个外表面。侧壁（导体包围盒向外 `side_um`）和底面（z = −`bottom_um`）也同时接地。`side_um` 和 `bottom_um` 取几百 µm 以上时，它们的影响是次要的。
 

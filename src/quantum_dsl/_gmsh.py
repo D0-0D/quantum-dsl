@@ -23,7 +23,9 @@ from pathlib import Path
 
 from .errors import QuantumDslError
 
-__all__ = ["geo_model", "source_label"]
+__all__ = ["geo_model", "place_faces", "source_label"]
+
+_Z_TOL_UM = 1e-3
 
 _counter = itertools.count()
 
@@ -33,6 +35,27 @@ def source_label(source) -> str:
     if callable(source):
         return str(getattr(source, "path", getattr(source, "__name__", "layout")))
     return str(source)
+
+
+def place_faces(gmsh, faces) -> None:
+    """把金属面放到所在层的高度。``faces`` = ``[(面 tag, z_um)]``。
+
+    几何都在 z = 0 平面里画, 高度由 meta ``layers.<id>.z_um`` 给出。已经画在该高度的面不动;
+    画在其它高度或不水平的面报错。"""
+    move: dict[float, list] = {}
+    for t, z in faces:
+        bb = gmsh.model.getBoundingBox(2, t)
+        if max(abs(bb[2] - z), abs(bb[5] - z)) <= _Z_TOL_UM:
+            continue
+        if max(abs(bb[2]), abs(bb[5])) > _Z_TOL_UM:
+            raise QuantumDslError(
+                f"face {t} is drawn at z = {bb[2]:g} .. {bb[5]:g} um but its layer has z_um: {z:g} — "
+                f"draw it at z = 0 (the layer table lifts it) or at the layer height")
+        move.setdefault(z, []).append((2, t))
+    for z, dimtags in move.items():
+        gmsh.model.occ.translate(dimtags, 0, 0, z)
+    if move:
+        gmsh.model.occ.synchronize()
 
 
 @contextlib.contextmanager

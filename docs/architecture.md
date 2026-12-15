@@ -1,6 +1,6 @@
 # 代码结构
 
-本文面向要修改代码的人，说明数据怎样流过各个模块、模块之间怎样依赖、对外有哪些函数、`build()` 会写出哪些文件，以及几条不能违反的设计约定。计算方法的依据见 [`physics.md`](physics.md)，输入文件的写法见 [`grammar.md`](grammar.md)。
+本文面向要修改代码的人，说明数据怎样流过各个模块、模块之间怎样依赖、对外有哪些函数、`build()` 会写出哪些文件，以及几条设计约定。计算方法的依据见 [`physics.md`](physics.md)，输入文件的写法见 [`grammar.md`](grammar.md)。
 
 ## 1. 概述
 
@@ -50,9 +50,9 @@ meta 文件里写了 `extract.blocks` 时，芯片被分成几个 block 分别�
 | `component` | 标识符 | 导体名 |
 | `primitive` | 标识符 | 只起注释作用 |
 
-导体名把所有步骤串在一起。电容矩阵的行和列、meta 文件里比特引用的导体（`island` 或 `islands`）、划划分 block 时每块包含的导体（`extract.blocks[].components`）、合并电容矩阵时的节点，用的都是 `component` 这一段。
+导体名把所有步骤串在一起。电容矩阵的行和列、meta 文件里比特引用的导体（`island` 或 `islands`）、划分 block 时每块包含的导体（`extract.blocks[].components`）、合并电容矩阵时的节点，用的都是 `component` 这一段。
 
-名字相同的面属于同一块导体，仿真时合并成一个 terminal。因此导体名对应的是一块连通的金属，而不是一个器件。floating transmon 有两块金属，要起两个导体名，例如 `QB1_t` 和 `QB1_b`，再在 meta 文件里用 `islands: [QB1_t, QB1_b]` 说明它们组成一个比特。如果两块金属用了同一个名字，它们会被当成一块，相当于把结短路，算出的电容是错的，而且不会有任何报错。
+名字相同的面属于同一块导体，仿真时合并成一个 terminal。因此导体名对应的是一块连通的金属，而不是一个器件。floating transmon 有两块金属，要起两个导体名，例如 `QB1_t` 和 `QB1_b`，再在 meta 文件里用 `islands: [QB1_t, QB1_b]` 说明它们组成一个比特。如果两块金属用了同一个名字，它们会被当成一块，相当于把结短路，算出的电容是错的，程序无法发现这种错误。
 
 电容矩阵的行列顺序是所有 `metal` 导体名按字典序排列的结果，保存在 `Mesh.labels` 里。Palace 配置里的 terminal 编号、读取结果时的标签、电路计算时的标签都按它对齐。
 
@@ -75,15 +75,15 @@ meta 文件里写了 `extract.blocks` 时，芯片被分成几个 block 分别�
 
 | 模块 | 功能 | 需求 |
 |---|---|---|
-| `layout.py` | `compile_layout` 读入 layout 文件和 template，按步骤放置 template、连接 port、插入手写几何，并检查短路、未连接的面等错误 | 版图编排、自动布线 |
+| `layout.py` | `compile_layout` 读入 layout 文件和 template，按步骤放置 template、连接 port、插入手写几何，并检查短路、未连接的面等错误；最后按层表把各层抬到自己的高度 | 版图编排、自动布线 |
 | `route.py` | `plan_cpw` 在两个 port 之间规划共面波导走线；`auto_radius` 求能走通的最大弯曲半径。只做几何计算。算法见 [`design/auto-route.md`](design/auto-route.md) | 自动布线 |
 
 生成输出文件和求解：
 
 | 模块 | 功能 | 需求 |
 |---|---|---|
-| `gds.py` | `build_gds` 把面写成 GDS；`render_gds_png` 画预览图 | GDS |
-| `mesh.py` | `build_mesh` 建立仿真区域，把导体面 imprint 进衬底与真空的交界面，设置网格尺寸，生成网格 | 网格 |
+| `gds.py` | `build_gds` 把面写成 GDS；`render_gds_png` 画预览图，载片金属画在比特片金属下面 | GDS |
+| `mesh.py` | `build_mesh` 建立仿真区域（倒装芯片含两片介质），把各层导体面放到层高度并 imprint 进芯片与真空的交界面，设置网格尺寸，生成网格 | 网格 |
 | `palace.py` | `palace_config` 生成 Palace 配置；`parse_capacitance` 读取电容矩阵 | Palace |
 | `build.py` | `build` 依次调用以上各步，运行 Palace，核对 target，写结果文件；`converge` 做网格收敛检查 | build 编排、划分 block、网格收敛、targets |
 
@@ -129,7 +129,7 @@ gates           被 build、tune 使用
 | `load_meta(path)` | `Meta` | 文件路径已按 meta 文件所在目录解析 |
 | `compile_layout(meta)` | `Layout` | meta 文件须有 `layout:` 和 `layers:`；所有版图检查在这一步完成 |
 | `build_gds(source, meta, out)` | 文件路径 | |
-| `render_gds_png(gds_path, out, jj_layers=(), px_per_um=None, bbox=None)` | 文件路径 | 默认长边 2000 像素 |
+| `render_gds_png(gds_path, out, jj_layers=(), px_per_um=None, bbox=None, carrier_layers=())` | 文件路径 | 默认长边 2000 像素 |
 | `build_mesh(source, meta, out)` | `Mesh` | 网格为空时报错 |
 | `palace_config(mesh, meta, out, output="postpro")` | 字典 | 同时写出 JSON 文件 |
 | `parse_capacitance(postpro_dir, labels)` | `Cap` | 结果里有 NaN 或无穷大时报错 |
@@ -201,9 +201,11 @@ gates:                     # meta 文件里有 gates: 时
 
 **gmsh 会话在整个进程里只初始化一次，不关闭。** `.geo` 里用 `Macro` 定义的宏在 gmsh 进程里一经定义就无法清除。如果关闭会话再重开，或者调用 `clear()`，防止重复引入的标记变量会被清掉，而宏定义还在，第二次读同一个宏文件就会报重复定义的错。所以每次读几何都在同一个会话里新建一个模型，用完后只删除这个模型。由此带来一个要求：gmsh 的选项是全局的，每个用到 gmsh 的函数都要自己把所依赖的选项设好，不能假定别的函数留下了什么值。
 
-**出错就报错。** meta 文件里有不认识的键、面的名字不合格式、有导体没被任何比特或读出腔引用、`assemble` 的 `keep` 里名字拼错、结果里有 NaN 或无穷大，都要抛出异常。特别是没被引用的导体不能悄悄当成接地处理，那样会让经过它的耦合凭空消失。电容矩阵求逆之前要检查它是否对称，不对称的程度超过 1e-6 就报错，而不是先把它对称化再继续算。
+**输入有问题时抛出异常。** 包括 meta 文件里有不认识的键、面的名字不合格式、有导体没被任何比特或读出腔引用、`assemble` 的 `keep` 里名字拼错、结果里有 NaN 或无穷大。没被引用的导体如果当成接地处理，经过它的耦合会从结果里消失，所以也在此列。电容矩阵求逆之前检查它是否对称，不对称的程度超过 1e-6 时报错，不做对称化。
 
-**不做推断。** `assemble` 要求调用方明确列出保留哪些导体。划划分 block 时，meta 文件里列出的导体与几何里实际存在的导体不一致就报错。
+**导体面的高度只写在层表里。** 几何步骤都在 z = 0 平面里画，`layers.<id>.z_um` 决定这一层在比特片表面还是载片表面。`_gmsh.place_faces` 负责移动，layout 在收尾时调用，手写 `.geo` 在 `build_mesh` 里调用。需要高度的地方一律用 `Meta.layer_z_um`。
+
+**不做推断。** `assemble` 要求调用方明确列出保留哪些导体。划分 block 时，meta 文件里列出的导体与几何里实际存在的导体不一致就报错。
 
 **测试的参考值来自物理和解析公式。** 不要把别的软件的输出当作参考值，那样会把那个软件的错误也固定成需求。
 

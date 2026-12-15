@@ -2,7 +2,7 @@
 
 本文是输入文件的语法参考，供写 layout、写 `*.meta.yaml`（下称 meta 文件）和写 template 的人查阅，每个语法元素配一段说明和一个最小片段。字段背后的物理见 [`physics.md`](physics.md)，其中读出电路在 §8.1，分 block 与拼装在 §11，门仿真在 §15。字段的加载与校验代码在 `src/quantum_dsl/meta.py`、`geo.py`、`layout.py`、`mesh.py`、`gds.py`、`palace.py`；例子都可以运行，见 [`../examples/`](../examples/README.md)。
 
-所有输入都遵循同一条原则：出错就报错。未知的键、拼错的枚举值、漏赋值的输出变量、没有归到任何导体的面、没人连接的 port、短路、NaN，遇到任何一种，程序都会抛出异常并说明原因，不会改用某个默认值。看到报错时，请按错误信息修改输入。
+程序在求解之前检查输入。未知的键、拼错的枚举值、漏赋值的输出变量、没有归到任何导体的面、没人连接的 port、短路、NaN，都会抛出异常并说明原因，按错误信息修改输入即可。
 
 ---
 
@@ -42,7 +42,7 @@
 
 - 使用 OpenCASCADE 内核：第一行写 `SetFactory("OpenCASCADE");`。
 - 单位是 µm：所有坐标就是微米，不做任何缩放。GDS 也按 µm 原样输出。唯一一处从 µm 到 m 的换算在 Palace config 的 `Model.L0`。
-- 只画金属面，即 2D 的 `Plane Surface`、`Rectangle`、`Disk` 或布尔运算的结果。z = 0 就是芯片表面，衬底在 z < 0，airbox 由 meta 文件生成。
+- 只画金属面，即 2D 的 `Plane Surface`、`Rectangle`、`Disk` 或布尔运算的结果。都画在 z = 0 平面里。z = 0 是芯片表面，衬底在 z < 0，airbox 由 meta 文件生成。倒装芯片中载片上的金属同样画在 z = 0，高度由层表的 `z_um` 给出（§3.2）。
 - 每个有含义的面挂一个 Physical Surface，名字分四段：
 
 ```
@@ -170,7 +170,7 @@ geo: two_pads.geo                             # 必填 (与 layout 二选一), �
 
 materials:
   substrate: {eps_r: 11.45, thickness_um: 100} # 两项都必填 (eps_r 给 Palace, thickness 给 mesh)
-  # 倒装芯片可选。载片占 z = gap_um 到 gap_um + thickness_um，顶面须低于 airbox.top_um。
+  # 倒装芯片可选。载片占 z = gap_um 到 gap_um + thickness_um，顶面须低于 airbox.top_um。载片上的金属见 layers.<id>.z_um。
   # carrier: {eps_r: 11.45, gap_um: 10, thickness_um: 430}
 
 airbox: {top_um: 120, bottom_um: 120, side_um: 80}   # 三项必填, 从 z=0 (芯片面) 起算
@@ -206,15 +206,17 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
 | `geo` / `layout` | 文件名 | 二选一 | Layer-2 几何：手写 `.geo`，或 layout `*.layout.yaml`（§4）。两个都给报错 |
 | `layers.<id>.kind` | `conductor` / `junction` / `drawing` | 用 `layout` 时整张表必填；用 `geo` 时可选 | 芯片层表。id 可以是整数或标识符，等于 Physical 名的第 2 段 |
 | `layers.<id>.gds` | `[layer, datatype]` 或 `{layer, datatype}` | 可选 | 该层对应的 GDS 图层。datatype 默认 0 |
+| `layers.<id>.z_um` | `0` / `materials.carrier.gap_um` | 可选，默认 0 | 该层的高度。0 是比特片表面，`gap_um` 是载片表面 |
 | `materials.substrate.eps_r` | float | 必填（`palace_config` 要用） | 衬底相对介电常数。低温硅取 11.45；蓝宝石各向异性，取标量近似 ~10 |
 | `materials.substrate.thickness_um` | float | 必填（`build_mesh` 要用） | 衬底厚度。衬底占 z ∈ [−thickness, 0] |
+| `materials.carrier` | `{eps_r, gap_um, thickness_um}` | 可选，写了就三项都必填 | 倒装芯片的载片。占 z ∈ [gap, gap + thickness]，与比特片之间是真空 |
 | `airbox.top_um` | float | 必填 | airbox 的顶面在 z = +top |
 | `airbox.bottom_um` | float | 必填 | airbox 的底面在 z = −bottom。大于 thickness 时，衬底下方留有真空 |
 | `airbox.side_um` | float | 必填 | xy 方向上，导体（含 ground）的包围盒每侧向外扩 side |
 | `mesh.max_size_um` | float | 必填 | 远场的单元尺寸 |
 | `mesh.min_size_um` | float | 必填 | 导体边缘的单元尺寸，在离导体 10 µm 到 130 µm 的范围内渐变到远场尺寸 |
 | `solver.type` | `electrostatic` | 可选，默认就是这个值 | 只做静电 |
-| `solver.order` | int | 可选，默认 `2` | Palace 有限元阶数。⚠ **2 是不能改动的关键设置** |
+| `solver.order` | int | 可选，默认 `2` | Palace 有限元阶数。⚠ 不要改成 1 |
 | `solver.outer_boundary` | `ground` / `open` | 可选，默认 `ground` | 计算域外壁的边界条件 |
 | `solver.amr` | `{max_its, tol?, max_size?, update_fraction?, nonconformal?}` | 可选 | Palace AMR，写进 config 的 `Model.Refinement` |
 | `gds.by_role.<role>.layer` | int | 写了 gds 段就必填 | 没有层表时，该 role 的所有面都输出到这个 GDS layer |
@@ -253,14 +255,31 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
   - 用 `layout` 时必须同时给 `layers`。
   - layout 上的手写微调写成 layout 内的 `geo:` 步骤（§4.1），meta 文件里不再加 `geo:`。
 - `layers.<id>.kind`：
-  - `conductor`：进静电网格，位于 z = 0。目前只支持这一个导体平面。
+  - `conductor`：进静电网格，高度由 `z_um` 给出。
   - `junction`：lumped element，进 GDS 不进网格。
   - `drawing`：只进 GDS，接受任何 role。
-  - 条目里出现别的键（如 `z_um`）会报错。
+  - 条目里出现别的键会报错。
+- `layers.<id>.z_um`：
+  - 只能取 0 或 `materials.carrier.gap_um`，因为金属只能做在芯片表面上。改间隙时两处一起改，不一致会报错。
+  - 写法示例，比特片金属 `ta`、载片金属 `cpw`：
+
+    ```yaml
+    layers:
+      ta:  {kind: conductor, gds: [1, 0]}
+      jj:  {kind: junction,  gds: [20, 0]}
+      cpw: {kind: conductor, gds: [2, 0], z_um: 10}
+    materials:
+      substrate: {eps_r: 10.0, thickness_um: 430}
+      carrier: {eps_r: 11.45, thickness_um: 430, gap_um: 10}
+    airbox: {top_um: 510, bottom_um: 500, side_um: 200}
+    ```
+  - 几何步骤不变，仍在二维平面里画，用 `layers: {metal: cpw}` 把 template 放到载片上。
+  - 同一高度的两个导体层相碰算短路，不同高度的上下重叠不算。
+  - 有载片层时不能用 `extract.blocks`。
 - `layers.<id>.gds`：
   - 有层表时，GDS 按层映射，`gds.by_role` 被忽略。
   - 没给 `gds` 的层不进 GDS。整张表都没给，就不输出 GDS。
-- `airbox.top_um`：flip-chip 时，这个值就是芯片到 carrier chip 上的地的间隙（`chen_2025_3x3` 取 10）。
+- `airbox.top_um`：flip-chip 有两种写法。简化写法不写 `carrier`，把这个值取成芯片到载片地的间隙，计算域顶面就充当载片地（`chen_2025_3x3` 取 10）。完整写法给出 `carrier` 和载片层，这个值要高过载片顶面（如取 510）。
 - `airbox.side_um`：它同时是分 block 时“几何邻近”告警的阈值（§3.3）。
 - `solver.order`：同一网格下一阶单元的结果偏 +7.3%。
 - `solver.outer_boundary`：
@@ -272,7 +291,7 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
 - `gds.by_role.<role>.layer`：想让 jj 进 GDS，就要给 `jj` 这个 role 也写一条映射。
 - `circuit_model.qubits[].island` / `islands`：
   - 每个 metal component 必须恰好归到一个 qubit 名下，或者声明为 `resonators` / `ports` / `floating` 之一。
-  - 否则 `solve_circuit_model` 报错。理由是：没有指定归属的导体，在电路模型里等于被悄悄接地了。
+  - 否则 `solve_circuit_model` 报错。没有指定归属的导体如果当作接地处理，经过它的耦合会从电路模型里消失。
 - `circuit_model.qubits[].E_J`：加载后以 Hz 存放，`build` 接入电路模型时再乘以 h。
 - `circuit_model.qubits[].squid`：`flux` = Φ/Φ₀，无量纲，默认 0。`E_J1`、`E_J2` 两支都必填。
 - `circuit_model.resonators[]`：
@@ -287,11 +306,11 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
     - Z0 = 由同一组截面参数算出的特性阻抗。
   - 自动生成的条目如果与 meta 文件里的同名条目并存，二者必须逐字段一致。
 - `circuit_model.ports[]`：
-  - 这种导体在电路里按 AC 接地处理。它与各个模的互容给出 κ 和 `T1_port_us`。
+  - 这种导体在电路里按 AC 接地处理。它与各个模的互容给出 κ 和 `T1_port_us`。载片上的馈线也这样声明。
   - `R` 是从耦合点看进去的负载：一端端接时填 Z0，直通 feedline 填 Z0/2。
 - `circuit_model.floating`：
   - 这些导体在电容矩阵求逆之前用 Schur 消元去掉。
-  - 没有结的导体如果三种处置都没声明，仍然报错，理由同上（没有指定归属等于被悄悄接地）。
+  - 没有结的导体如果三种处置都没声明，仍然报错，理由同上。
   - 一个导体只能有一种处置。
   - qubit、腔、port 的名字共用一个命名空间，不能重名。
 - `subsystems`：
@@ -594,8 +613,9 @@ template 的查找方式：对 `templates` 里的每个目录，依次找 `<dir>
 | `{sheet: {layer: m1, margin_um: 200}}` | 在这个导体层上建一张地，名字是 `ground::m1::GND::sheet` |
 | `{sheet: [{layer: m1, …}, {layer: m2, …}]}` | 多层各建一张。没有建地的层上的蚀刻面被丢弃 |
 
-- `none` 用于 flip-chip：地在 carrier chip 上，对应接地盒的顶面 `airbox.top_um`。
-- 单层 `sheet` 的做法：先取该层全部 metal 面的包围盒，四周外扩 margin（默认 0）得到矩形，再减去该层全部蚀刻工具面（template 的 `etch` 加手写的 `etch:`）。如果这一层上没有 metal 面，或者蚀刻把整张地都减光了，会报错。
+- `none` 用于 flip-chip 的简化写法：地在 carrier chip 上，对应接地盒的顶面 `airbox.top_um`。
+- 单层 `sheet` 的做法：先取 layout 里全部 metal 面（不分层）的包围盒，四周外扩 margin（默认 0）得到矩形，再减去该层全部蚀刻工具面（template 的 `etch` 加手写的 `etch:`）。如果蚀刻把整张地都减光了，会报错。
+- 载片地写成 `{sheet: {layer: cpw, margin_um: 300}}`，其中 `cpw` 是载片层。它盖住两片芯片上的全部器件，载片上没有其他金属时也可以建。
 
 手写步骤的规则：
 

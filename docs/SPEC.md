@@ -25,13 +25,13 @@
 
 ## 2. 全局约定
 
-下面六条贯穿所有模块，任何一条被破坏都算错误。
+下面六条贯穿所有模块。
 
 1. **面的命名。** 几何文件里每个有意义的面都要起名，格式是 `"<role>::<layer>::<component>::<primitive>"`。`role` 只能是 metal、ground、jj、substrate、port、symmetry 之一。约瑟夫森结（jj）按 lumped element 处理：它会画进 GDS，但不参加静电仿真。
 2. **导体名就是 `component` 段。** 电容矩阵的行列标签、电路模型里引用的导体、block 拼接时的节点名，用的都是它。名字相同的面属于同一块导体。floating transmon 有两块金属，必须起两个不同的导体名（例如 `QB1_t` 和 `QB1_b`）。如果起成同一个名字，两块金属会被当成一块，相当于把结短路，旧版本里这样做曾使总电容错到 1.70 倍。哪两块导体组成一个比特，写在 meta 文件的 `circuit_model.qubits[].islands` 里。
 3. **长度单位是微米。** 软件内部一律用微米，GDS 文件里的坐标也是微米（`unit=1e-6`）。微米到米的换算只在一处发生：Palace 配置里的 `Model.L0 = 1e-6`。别处不得再做缩放。
 4. **测试里的参考值只来自物理和解析公式，不来自别的软件的输出。** 包括：两焊盘例子 two_pads 实测的电容矩阵（physics §7）、由电容矩阵求电路参数的解析结果、共面波导公式的自洽性、不做旋转波近似的色散位移、四分之一波长谐振腔的等效电感电容、Schur 消元的手算结果。
-5. **出错必须报错。** meta 文件里出现不认识的键、有导体没被任何元件引用、名字拼错、结果里出现 NaN 或无穷大，都要抛出异常，不能悄悄用默认值继续算。
+5. **输入有问题时抛出异常。** 包括 meta 文件里出现不认识的键、有导体没被任何元件引用、名字拼错、结果里出现 NaN 或无穷大。异常信息说明是哪一处、可以怎么改。
 6. **按 block 求解是近似。** 把芯片分成几个 block 分别求解时，两块导体之间的直接电容只有在它们出现在同一个 block 里时才算得出来；不在同一个 block 的两块导体，直接电容按零处理，而这个量并不总是可以忽略。所以设计上有意直接耦合的两块导体，必须放进同一个 block（physics §11）。
 
 ## 3. meta 文件的结构
@@ -103,10 +103,23 @@ subsystems: [...]                                           # 可选: 原样写�
 - 坐标按微米原样写出。面到 GDS 图层的对应关系取自 `layers` 表；没有 `layers` 表时取自 `gds.by_role`。
 - 测试：`test_pipeline.py::test_build_gds_two_pads_roundtrip`
 
+**倒装芯片**
+
+两片芯片面对面放置，中间是真空间隙。比特片（`materials.substrate`）的金属面在 z = 0，载片（`materials.carrier`）的金属面在 z = `gap_um`。写法见 grammar §3.2，物理见 physics §3。
+
+- `layers.<id>.z_um` 给出一层的高度，省略时为 0。取值只能是 0 或 `materials.carrier.gap_um`，其他值报错。没有写 `z_um` 的 meta 文件，行为与以前相同。
+- 几何都在 z = 0 平面里画。layout 在收尾时把各层抬到自己的高度；手写 `.geo` 由 `build_mesh` 抬，已经画在该高度的面不动，画在别处的报错。
+- 短路检查按高度进行：同一高度上不同导体相碰是短路，包括分属两个层的情形；不同高度的上下重叠不是。
+- `ground: {sheet: {layer: …}}` 可以建在载片层上，外框覆盖两片芯片上的全部金属，只减去本层的蚀刻区。
+- 按波长定长的连线，截面参数取自所在的那一片芯片。对面芯片的影响不计入（physics §9）。
+- GDS 中各层使用同一套俯视坐标，不做镜像。预览图把载片金属画在下面，用另一种颜色。
+- meta 文件里有载片层时不支持 `extract.blocks`，会报错，因为 block 只保留列出的导体，载片地会丢失。
+- 测试：`test_flipchip.py`、`test_drive.py::test_carrier`
+
 **网格**
 
 - `build_mesh(source, meta, out)` 返回 `Mesh`，包含导体标签 `.labels`、各导体的面组 `.conductor_groups`、单元数 `.num_cells` 等。
-- 金属按没有厚度的面处理，imprint 在衬底与真空的交界面上，作为边界面参加仿真。
+- 金属按没有厚度的面处理，imprint 在芯片介质与真空的交界面上，作为边界面参加仿真。金属面不在芯片表面上时报错。
 - 生成的网格为空时报错。
 - 测试：`test_pipeline.py::test_build_mesh_two_pads`
 
@@ -168,7 +181,7 @@ subsystems: [...]                                           # 可选: 原样写�
 没有结的导体（读出腔、feedline、孤立金属）必须在 meta 文件里说明怎么处理，不说明就报错。`solve_circuit_model(..., resonators, ports, floating)` 支持三种处理方式（physics §8.1）：
 
 - `floating`：孤立金属，用 Schur 消元消去。
-- `ports`：接外部线路的 port，交流上接地。它与比特之间的电容决定比特经这个 port 的衰减率 `Γ = ω²ΣC_kp²R / C_eff`。
+- `ports`：接外部线路的 port，交流上接地。它与比特之间的电容决定比特经这个 port 的衰减率 `Γ = ω²ΣC_kp²R / C_eff`。floating 比特的 C_kp 先按总电荷为零消去共模。
 - `resonators`：读出腔，按传输线的等效 LC 电路处理。`drawn: full` 表示整条腔都画在版图里，这时用等效电容代替仿真得到的对地电容；`drawn: claw` 表示只画了耦合端，这时两者相加。`mode` 必须写明，没有默认值。
 
 输出：
@@ -183,7 +196,7 @@ subsystems: [...]                                           # 可选: 原样写�
 - `targets` 可以对 `resonators` 和 `readout` 里的量提 target。
 - `transmon_from_spectrum(f01, α)` 由频率和非谐性反推 `(E_C, E_J)`。
 
-测试：`test_physics.py::test_transmon_exact_levels_limits`、`::test_transmon_from_spectrum_inverts_exact_levels`、`::test_readout_chain_closed_form`、`::test_readout_chain_declarations_are_strict`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_readout_resonator_generated_from_layout_and_checked`、`::test_feedline_port_gives_kappa_and_port_t1`
+测试：`test_physics.py::test_transmon_exact_levels_limits`、`::test_transmon_from_spectrum_inverts_exact_levels`、`::test_readout_chain_closed_form`、`::test_readout_chain_declarations_are_strict`、`test_flipchip.py::test_port_decay_of_a_floating_qubit_eliminates_the_common_mode`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_readout_resonator_generated_from_layout_and_checked`、`::test_feedline_port_gives_kappa_and_port_t1`
 
 ### 4.4 用 template 生成版图
 
@@ -198,10 +211,10 @@ subsystems: [...]                                           # 可选: 原样写�
 - 手写步骤可以用 `connect: {net: [端口]}` 把 template 留出的面归到某个导体上，效果与用连接 template 相同。
 - `.inputs` 包括 `.geo` 里用 `Include` 引入的宏文件，包括多层嵌套引入的。
 
-下列情况一律报错：
+下列情况报错：
 
 - 用到了没有赋值的量（内部先把变量填成 NaN，包括 `port(i)` 这种简写）；
-- 两块不同的导体接触（短路）；
+- 两块不同的导体在同一高度接触（短路）；
 - 有面没有归到任何导体；template 留给别的导体的面没有被连接；port 后面没有面；
 - 面的全名重复；面的 role 与所在层的类型不符；
 - template yaml 里出现不认识的键或 `kind` 取值；`if:` 引用了没声明的参数；`body:` 写的不是导体名；
@@ -348,7 +361,7 @@ gates:
 
 ## 5. 验收标准
 
-1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 103 条测试，98 条通过，5 条跳过（跳过的是需要 Palace 的；没装门仿真依赖时相关测试也会跳过）。
+1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 116 条测试，110 条通过，6 条跳过（跳过的是需要 Palace 的；没装门仿真依赖时相关测试也会跳过）。
 2. 设置 `QDSL_RUN_PALACE=1` 后，two_pads 的求解测试通过。用的是 Palace 0.16。在 WSL 上必须设置 `HWLOC_COMPONENTS=-gl`。
 3. 设置 `QDSL_RUN_PALACE_SUNG=1` 后，sung 的求解测试通过。这个算例有 1850 万个未知量，内存峰值约 154 GB，需要 384 GB 内存的机器。
 4. 全程不使用 qiskit_metal。

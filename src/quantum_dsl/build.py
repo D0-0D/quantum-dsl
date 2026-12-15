@@ -10,7 +10,7 @@
 ``Layout.for_block`` 在模型内按 component 过滤, 不派生 ``.geo``。
 
 分块是 quasi-lumped 近似 (docs/SPEC.md §2 第 6 条): 跨块直接互容 = 结构性零。
-廉价防线 (docs/physics.md §11): 不同块且从不共现的导体对若几何邻近
+邻近检查 (docs/physics.md §11): 不同块且从不共现的导体对若几何邻近
 (bbox 间距 < airbox.side_um) 则 warn —— 有意直接耦合的导体对必须同块共现。
 
 ``solve=True``: 跑 Palace (env ``PALACE_BIN``, ⚠ ``HWLOC_COMPONENTS=-gl``
@@ -43,7 +43,7 @@ import yaml
 
 from .circuit_model import H_PLANCK, solve_circuit_model
 from .errors import QuantumDslError
-from .gds import build_gds, gds_map, jj_gds_layers, render_gds_png
+from .gds import build_gds, carrier_gds_layers, gds_map, jj_gds_layers, render_gds_png
 from .geo import parse_physical_name
 from .mesh import build_mesh
 from .meta import Meta, load_meta, target_ref
@@ -201,7 +201,7 @@ def _resonators_from(subsystems) -> list:
 
 
 def _results_doc(cap, subsystems, cm) -> dict:
-    """求解产物 ``results.yaml`` 的**唯一** schema (整片与分块共用)。
+    """求解产物 ``results.yaml`` 的内容 (整片与分块共用)。
     调用方自己决定传哪些 subsystems / circuit_model 条目 (分块只传标签落在块里的那些)。"""
     doc: dict = {"capacitance": {"labels": list(cap.labels),
                                  "maxwell_fF": cap.maxwell_fF,
@@ -331,12 +331,16 @@ def build(meta, out_dir, solve: bool = False, blocks=None, *, gates: bool = True
             raise QuantumDslError(
                 f"build: unknown block name(s) {unknown}; extract.blocks has {names}")
         blocks_spec = [b for b in blocks_spec if b.get("name") in want]
+    if blocks_spec and any(sp.get("z_um") for sp in m.layers.values()):
+        raise QuantumDslError("build: extract.blocks keeps only the listed metal nets, so a block would lose the "
+                              "carrier ground plane — solve a flip-chip layout with carrier layers as a whole")
 
     outputs: list[Path] = []
     if gds_map(m):                          # 无 GDS 映射 = 不出 GDS 分叉
         result["gds"] = build_gds(src, m, out / f"{stem}.gds")
         result["gds_png"] = render_gds_png(
-            result["gds"], out / f"{stem}.gds.png", jj_layers=jj_gds_layers(m))
+            result["gds"], out / f"{stem}.gds.png", jj_layers=jj_gds_layers(m),
+            carrier_layers=carrier_gds_layers(m))
         outputs += [result["gds"], result["gds_png"]]
     mesh = cfg_path = None
     if blocks is None:      # blocks= 指定时不出整片: 整片网格可能比单块大两个数量级
