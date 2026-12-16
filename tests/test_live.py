@@ -69,7 +69,7 @@ def test_sung_2021_against_paper(tmp_path):
             for c in checks} == {
         ("QB1", "C_sigma_fF", 99.3, 0.08), ("CPLR", "C_sigma_fF", 227.9, 0.08),
         ("QB2", "C_sigma_fF", 101.9, 0.08),           # fF, 由论文 E_C 换算
-        (("QB1", "CPLR"), "beta", 0.0364, 0.20), (("QB2", "CPLR"), "beta", 0.0364, 0.20)}
+        (("QB1", "CPLR"), "beta", 0.0347, 0.20), (("QB2", "CPLR"), "beta", 0.0342, 0.20)}
     assert doc["validation"]["passed"], [c for c in checks if not c["pass"]]
 
 

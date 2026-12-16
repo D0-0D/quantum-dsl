@@ -53,8 +53,8 @@ def test_floating_two_island_closed_form():
     结支路差模的有效电容 (完整求逆取 θθ 块, Yanay et al. npj QI 2020
     Eq. 56 同款闭式): C_eff = C_ab + C_ag·C_bg/(C_ag+C_bg) = 30 + 50·40/90
     = 52.2222… fF。
-    错误口径参照: 把 b 静默接地 → 1/[C⁻¹]_aa = 67.14 fF (v3 实测这类错误在
-    sung 上放大成 1.70×); "删共模行列再求逆" = A⁻¹, 亦错。
+    错误口径参照: 把 b 静默接地 → 50 + 30 = 80 fF; b 悬浮、结错接在 a 与地之间 →
+    1/[C⁻¹]_aa = 67.14 fF (v3 实测这类错误在 sung 上放大成 1.70×); "删共模行列再求逆" = A⁻¹, 亦错。
     """
     from quantum_dsl import solve_circuit_model
     r = solve_circuit_model(

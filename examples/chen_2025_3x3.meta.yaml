@@ -1,7 +1,7 @@
 # chen_2025_3x3.meta.yaml — chen_2025_3x3.layout.yaml 的 sidecar。物理口径见 docs/design/paper-chen2025-geometry.md §2.1 / §5.2。
 # flip-chip: 比特与耦合器在顶片 (200 nm Ta / 蓝宝石), 顶片**无地平面**; 地 = 载片, 隔真空间隙 d 面对全部金属。
 # 管线里 d 就是 airbox.top_um (接地盒顶 = 载片地), 默认 outer_boundary: ground。d 是这套几何**唯一的物理旋钮**
-# (2026-10-14 新几何: 十字中心比特实测 α 标定 d ≈ 9.9 µm, 与 SI「In bump ~10 µm」一致; SI §D 电容网络本身对应 d ≈ 15, 见 physics §13.2):
+# (2026-10-14 新几何: 十字中心比特实测 α 标定 d = 9.9 ± 0.7 µm (只含样本散布; 未计入的耦合器杂化与蓝宝石各向异性使它偏小, 合计约 1.5–2.5 µm), 与 SI「In bump ~10 µm」相容; SI §D 电容网络本身对应 d ≈ 15, 见 physics §13.2):
 # 验证时用一个量定 d, 其余是预测。盒侧壁/底面同样接地, 离结构 ≥300 µm 是次级项。
 schema: quantum-dsl/meta/1
 
@@ -11,7 +11,7 @@ layers:
   jj: {kind: junction,  gds: [20, 0]}     # 结 (集总: 进 GDS 不进网格)
 
 materials:
-  substrate: {eps_r: 10.0, thickness_um: 430}   # 蓝宝石标量近似 (⊥9.4 / ∥11.5); 地隔 d 真空在金属另一侧, 衬底是次级项
+  substrate: {eps_r: 10.0, thickness_um: 430}   # 蓝宝石标量近似 (⊥9.4 / ∥11.5); 地隔 d 真空在金属另一侧, 但衬底一侧占 C_Σ 的一半以上 (d = 10: ε 换成 1, C_Σ 约 110 → 50 fF)
 airbox: {top_um: 10, bottom_um: 500, side_um: 300}  # top_um = flip-chip 间隙 d
 mesh: {max_size_um: 100, min_size_um: 4}            # 读出爪间隙 3.8 µm 只有 1 层 (80/3 对照见 physics §13.2); 报数前按 grammar 常见坑 #6 做两档
 solver: {type: electrostatic, order: 2, outer_boundary: ground}

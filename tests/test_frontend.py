@@ -96,7 +96,7 @@ def test_load_meta_targets_flattened_and_strict(tmp_path):
     from quantum_dsl import QuantumDslError, load_meta
     t = load_meta(SUNG_META).targets
     assert t["checks"][0] == {"qubit": "QB1", "field": "C_sigma_fF", "expected": 99.3, "tol": 0.08}
-    assert t["checks"][-1] == {"pair": ["QB2", "CPLR"], "field": "beta", "expected": 0.0364, "tol": 0.2}
+    assert t["checks"][-1] == {"pair": ["QB2", "CPLR"], "field": "beta", "expected": 0.0342, "tol": 0.2}
     assert load_meta(TWO_PADS_META).targets == {}
     bad = tmp_path / "bad.meta.yaml"
     for body in ("qubits: {A: {C_sigma_fF: 25, tol: 8}}",         # 裸数 tol: 8% 还是 800%?
