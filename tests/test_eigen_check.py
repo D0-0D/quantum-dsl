@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """tools/eigen_check.py: 静电 LOM vs Palace 本征模交叉验证 (冲刺工具, 不是契约)。
 
-快测只查 config 生成与闭式 (无 gmsh / Palace); live 用例 ``QDSL_RUN_PALACE=1`` 开闸
+快测只查 config 生成、闭式与 run() 的流程 (Palace 换成假脚本); live 用例 ``QDSL_RUN_PALACE=1`` 开闸
 (two_pads_eigen 80/8, 静电 + 本征模各一次, np 4 约 1–2 min)。"""
 from __future__ import annotations
 
+import json
 import math
 import sys
 from pathlib import Path
@@ -22,7 +23,7 @@ _MESH = SimpleNamespace(
     path=Path("eigen.msh"), labels=("A", "B", "port_Q"),
     boundary_groups={"outer": 1}, domain_groups={"substrate": 2, "vacuum": 3},
     conductor_groups={"A": 4, "B": 5, "port_Q": 6},
-    conductor_bbox_um={"port_Q": (-40, -5, 40, 5)})
+    conductor_bbox_um={"A": (-120, -40, -40, 40), "B": (40, -40, 120, 40), "port_Q": (-40, -5, 40, 5)})
 
 
 def _cfg(tmp_path, outer):
@@ -54,12 +55,16 @@ def test_eigen_config_outer_modes(tmp_path):
 
 
 def test_port_direction():
-    assert E.port_direction((-40, -5, 40, 5)) == "+X"
-    assert E.port_direction((-1, 170, 1, 202)) == "+Y"      # xmon 结: 2 µm 宽跨 32 µm 缝
-    with pytest.raises(Exception, match="elongated"):
-        E.port_direction((0, 0, 10, 10))
-    # 比宽还短的端口 (4 µm 长 × 10 µm 宽) 启发式必错 —— 只能显式给 (2026-10-29 实测: 错方向 LC 模消失)
-    assert E.port_direction((-2, -5, 2, 5)) == "+Y"
+    pads = [(-120, -40, -40, 40), (40, -40, 120, 40)]
+    assert E.port_direction((-40, -5, 40, 5), pads) == "+X"
+    # xmon 结: 2 µm 宽跨 32 µm 缝, 另一侧是 ground 片 (没有 bbox), 只靠岛
+    assert E.port_direction((-1, 170, 1, 202), [(-170, -170, 170, 170)]) == "+Y"
+    # two_pads_eigen_leads: 4 µm 沿电流 × 10 µm 宽, 结面长边不是电流方向
+    leads = [(-120, -40, -2, 40), (2, -40, 120, 40)]
+    assert E.port_direction((-2, -5, 2, 5), leads) == "+X"
+    for bad in ([], [(-60, -60, 60, 60)], leads[:1] + [(-50, 5, 50, 40)]):   # 无相接 / 凹形岛盖住 / 说法不一
+        with pytest.raises(Exception, match="--direction"):
+            E.port_direction((-2, -5, 2, 5), bad)
 
 
 def test_direction_override(tmp_path):
@@ -99,6 +104,61 @@ def test_epr_numdiag_matches_charge_basis():
     assert f12 - f01 == pytest.approx(g12 - g01, rel=1e-3)
     with pytest.raises(Exception, match="unbounded"):
         E.epr_levels_hz(1e9, [1.0], [ej], cos_order=8)
+
+
+FAKE_PALACE = """#!{py}
+import json, pathlib, sys
+cfg = json.loads(pathlib.Path(sys.argv[-1]).read_text())
+with open("calls", "a") as fh:
+    fh.write(sys.argv[-1] + "\\n")
+if pathlib.Path("fail").exists():
+    sys.exit("boom")
+out = pathlib.Path(cfg["Problem"]["Output"])
+out.mkdir(exist_ok=True)
+if cfg["Problem"]["Type"] == "Electrostatic":
+    (out / "terminal-C.csv").write_text("i, C1, C2\\n" + "".join(
+        f"{{i + 1}}, " + ", ".join(str(v * 1e-15) for v in r) + "\\n" for i, r in enumerate({c})))
+else:
+    (out / "eig.csv").write_text("m, Re{{f}} (GHz), Q\\n1, 12.5, 1e9\\n")
+    (out / "port-EPR.csv").write_text("m, p[1]\\n1, 0.99\\n")
+"""
+
+
+def test_run_with_fake_palace(tmp_path, monkeypatch):
+    """run() 全流程, Palace 换成只写 CSV 的假脚本: 两次求解同阶, 短端口方向, 失败的求解不被 --reuse 当成完成。"""
+    fake = tmp_path / "palace"
+    fake.write_text(FAKE_PALACE.format(py=sys.executable, c=LIVE_MAXWELL_GOLDEN))
+    fake.chmod(0o755)
+    monkeypatch.setenv("PALACE_BIN", str(fake))
+    out = tmp_path / "out"
+
+    def run(**kw):
+        (out / "calls").unlink(missing_ok=True)
+        s = E.run(EXAMPLES / "two_pads_eigen_leads.meta.yaml", out, scale=4.0, n_rank=1, **kw)
+        return s, (out / "calls").read_text().split() if (out / "calls").is_file() else []
+
+    s, calls = run(order=1)                                  # meta 里是 order: 2
+    cfgs = [json.loads((out / f).read_text()) for f in ("es.json", "eig.json")]
+    assert [c["Solver"]["Order"] for c in cfgs] == [1, 1] and s["order"] == 1
+    assert cfgs[1]["Boundaries"]["LumpedPort"][0]["Direction"] == "+X"
+    assert calls == ["es.json", "eig.json"]
+    assert run(order=1, reuse=True)[1] == []
+    (out / "fail").touch()                                   # 重跑失败, 上次的 postpro 还在
+    with pytest.raises(Exception, match="es.failed.log"):
+        run(order=1)
+    (out / "fail").unlink()
+    assert run(order=1, reuse=True)[1] == ["es.json"]        # 静电要重跑; 本征模上次成功且输入没变
+    s, calls = run(reuse=True)                               # 阶数变了: 两个都不能复用
+    assert calls == ["es.json", "eig.json"] and s["order"] == 2
+
+
+def test_amr_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv("PALACE_BIN", "/bin/false")           # 没拦住时也不要真跑 Palace
+    meta = tmp_path / "amr.meta.yaml"
+    meta.write_text(META.read_text(encoding="utf-8").replace("geo: ", f"geo: {EXAMPLES}/")
+                    .replace("order: 2", "order: 2, amr: {max_its: 1}"), encoding="utf-8")
+    with pytest.raises(Exception, match="solver.amr"):
+        E.run(meta, tmp_path)
 
 
 @live

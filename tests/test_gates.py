@@ -198,6 +198,36 @@ def test_drag_x_gate_on_transmon_calibrates_and_beats_gaussian(monkeypatch):
     assert fine["error"] == pytest.approx(r["error"], rel=0.02) and fine["pass"] is True
 
 
+def test_long_drag_gate_reaches_family_optimum(monkeypatch):
+    """契约「门仿真」: 100 ns X 门 (E_C 0.25 / E_J 15 GHz) 标定到 (amp, β, δ₀) 族的最优 1.04e-11 (β ≈ 1)。只用 L-BFGS 时
+    它停在初值 β = λ₁/2 = 0.687, 报 2.3e-8。3 能级、10 步/ns 只为快: 最优值与默认设置 (1.0e-11) 相同。"""
+    from quantum_dsl import gates
+
+    monkeypatch.setattr(gates, "STEPS_PER_NS", 10)
+    r = gates.simulate_gates({"qubits": [{"name": "Q", "E_C_GHz": 0.25, "E_J_GHz": 15.0}]},
+                             [{"name": "X", "kind": "x_drag", "qubit": "Q", "t_gate_ns": 100.0, "levels": 3}])[0]
+    assert r["error"] < 2e-11 and r["drag_beta"] == pytest.approx(1.0, abs=0.05)
+
+
+def test_hybridized_pair_is_rejected():
+    """契约「门仿真」: 两比特近共振 (E_J 15.0 / 14.99 GHz, J = 10 MHz) 时 |01⟩ / |10⟩ 标不出来 → raise, 不报门误差。
+    例子 xmon_pair 的原版 (比值 10.3, 紧挨着阈值 10) 两个次序都通过, 它的 J 加倍 (5.3) 时 raise。"""
+    from quantum_dsl import QuantumDslError, simulate_gates
+    from quantum_dsl.gates import _dressed
+
+    with pytest.raises(QuantumDslError, match=r"cannot be labelled .* ratio 1\.0\d .*J = 10 MHz"):
+        simulate_gates({"qubits": [{"name": "A", "E_C_GHz": 0.25, "E_J_GHz": 15.0},
+                                   {"name": "B", "E_C_GHz": 0.25, "E_J_GHz": 14.99}],
+                        "couplings": [{"qubit_a": "A", "qubit_b": "B", "beta": 0.005}]},
+                       [{"name": "CX", "kind": "cr", "control": "A", "target": "B", "t_gate_ns": 100.0,
+                         "ramp_ns": 20.0, "levels": 3}])
+    q1, q2, j = (0.19960663, 12.0), (0.19994325, 13.0), 0.01380766
+    for c, t in ((q1, q2), (q2, q1)):
+        _dressed([("c", *c), ("t", *t)], j, 3)
+        with pytest.raises(QuantumDslError, match="ratio 5.28"):
+            _dressed([("c", *c), ("t", *t)], 2 * j, 3)
+
+
 def test_cr_gate_calibrates_to_cnot_equivalent():
     """契约「门仿真」: Q1 (4.8) 控制 → Q2 (5.0) 目标, 240 ns 平顶 (20 ns cos 斜坡), 4 能级。
     标定幅度后 1 − max_局域 F(ZX90) < 2e-4; 幅度在一阶闭式 (Magesan & Gambetta 2020) 的 1–1.6 倍;

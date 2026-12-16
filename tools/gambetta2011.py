@@ -11,13 +11,13 @@
 
 一阶 (§IV B): Z-only (4.34) g = λ₁²/4 · Y-only (4.36) b = λ₁²/4 · Motzoi 2009 (4.42) b = 1, g = (λ₁²−4)/4 · 最优 (4.41) b = λ₁/2, g = (λ₁²−2λ₁)/4;
 二阶 (§IV B 3) 只改 Ω_x: Z-only c₃ = λ₁²/8 (4.43) · Y-only c₃ = −λ₁²(λ₁²−4)/32 (4.44) · Motzoi c₃ = (λ₁²−4)/8 (4.45) · 最优解的二阶修正为零。
-§V 的最优解的 δ: Eq. 5.18 排印错误 (v2 丢了 −2λ̃ 与 λ₋₁ 的平方, arXiv v1 Eq. 5.9 完整), Eq. 5.28 与 5.25 不自洽 (λ₁ → λ̃ 误用到 Stark 项)
+§V 的最优解的 δ: Eq. 5.18 排印错误 (v2 丢了 −2λ̃ 与 λ₋₁ 的平方, arXiv v1 Eq. 5.9 有 −2λ̃, 但 Δ₂/Δ₋₁ 多一个平方), Eq. 5.28 与 5.25 不自洽 (λ₁ → λ̃ 误用到 Stark 项)
 —— 照印的算比高斯 / Z-only 还差, 与 Fig. 7/8 矛盾; 由 Eq. 5.13 / 5.25 代 s_y = −t_gΩ_Gλ̃/4 推出 ``g = (S − 2λ̃)/4``
 (§V A: S = λ₁² − (Δ₂/Δ₋₁)λ₋₁²; §V B: S = Σ (Δ₂/Δ_k)λ²_{k−1}; λ̃² = Σ (Δ₂/Δ_k)²λ²) 逐条对上图, 离数值最优 γ 0.3–7%。
 
 输出 (``build/gambetta2011/``): fig2 (高斯的频谱与布居) · fig3 (一阶) · fig4 (二阶) · fig5 (数值优化, a: δ₀ = 0, b: δ₀ 自由) ·
 fig7 (上下都有泄漏) · fig8 (多个泄漏能级) · fig9 (附录 A: 经读出腔驱动的 λ₁, 标上真实版图的比特) · transmon (同一批解析解开环跑
-真实版图的比特 vs ``simulate_gates`` 标定的 DRAG / 高斯) · numbers.yaml。
+真实版图的比特 vs ``simulate_gates`` 标定的 DRAG / 高斯; 没有 results.yaml 或其中没有 Q1 时跳过) · numbers.yaml。
 
 transmon: results.yaml 的 (E_C, E_J) → 电荷基缀饰谱 (``gates._dressed``), 实验室系不做 RWA (``gates._propagate``), λ₁ = n₁₂/n₀₁,
 Δ₂ → α; δ(t) 按附录 B 的相位斜坡 ``ε → ε·e^{i∫δ}`` 实现 (固定频率比特没法真去调频率)。同时用同一组参数的 Eq. 2.8 RWA 模型
@@ -436,7 +436,10 @@ def _main(plt, argv):
     print("transmon …", flush=True)
     tm = {label: transmon_rows(q, [4.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 30.0]) for label, q in tm_qubits.items()}
     nums["transmon"] = tm
-    transmon_fig(plt, tm)
+    if tm:
+        transmon_fig(plt, tm)
+    else:
+        print("  no qubit named Q1 in any results.yaml (none given, none under build/) — transmon.png skipped", flush=True)
     nums = json.loads(json.dumps(nums))                       # np.float64 是 float 子类: json 认, yaml.safe_dump 不认
     (OUT / "numbers.yaml").write_text(yaml.safe_dump(nums, sort_keys=False, allow_unicode=True), encoding="utf-8")
     print(f"→ {OUT}/", flush=True)

@@ -20,13 +20,16 @@
     PYTHONPATH=src python tools/eigen_check.py examples/two_pads_eigen.meta.yaml build/sprint/eigen/tp_40_4
     PYTHONPATH=src python tools/eigen_check.py examples/xmon_pair.meta.yaml build/sprint/eigen/xp --np 6
 
-``--scale s`` = mesh max/min 同乘 s; 结果写 ``<out>/summary.yaml``。⚠ WSL: HWLOC_COMPONENTS=-gl (这里自动带)。
+``--scale s`` = mesh max/min 同乘 s; ``--order`` 同时管两次求解 (默认 = meta 的 solver.order);
+结果写 ``<out>/summary.yaml``。meta 有 ``solver.amr`` 时报错: 加密只发生在静电一侧, 两次求解就不在同一张网格上了。
+⚠ WSL: HWLOC_COMPONENTS=-gl (这里自动带)。
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
@@ -88,16 +91,23 @@ def port_source(m):
     return src, cm
 
 
-def port_direction(bbox) -> str:
-    """结面 bbox (xmin, ymin, xmax, ymax) → LumpedPort Direction (沿结长 = bbox 长边)。
-    ⚠ 启发式: 只对"长条结" (长 ≥ 2 × 宽, 真实结与 xmon 模板都是) 成立; 比宽还短的端口 (如
-    two_pads_eigen_leads 的 4 × 10 µm) 会被判成错的方向 —— Palace 照样算, 静默出错 (实测 LC 模消失),
-    这种几何必须 ``--direction`` 显式给。"""
-    dx, dy = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    if not (dx > 2 * dy or dy > 2 * dx):
-        raise QuantumDslError(f"port_direction: junction bbox {dx:g} x {dy:g} um is not "
-                              f"axis-aligned/elongated — give Direction by hand")
-    return "+X" if dx > dy else "+Y"
+def port_direction(bbox, conductors) -> str:
+    """结面 bbox (xmin, ymin, xmax, ymax) + 各导体的 bbox → LumpedPort Direction (沿电流)。
+    导体与结面只在一根轴上相接 (另一根轴上有重叠) 时, 电流就沿这根轴。一侧的岛已经够用:
+    接地 xmon 的另一侧是 ground 片, 不在 ``conductor_bbox_um`` 里。凹形岛的 bbox 盖住结面、
+    或几块导体说法不一时判断不了, raise —— Palace 不检查方向, 填错时 LC 模静默消失 (实测)。"""
+    tol, axes = 1e-3, set()
+    for c in conductors:
+        gx, gy = (max(c[k] - bbox[k + 2], bbox[k] - c[k + 2]) for k in (0, 1))   # 间隙, 负 = 重叠
+        if abs(gx) < tol and gy < -tol:
+            axes.add("+X")
+        elif abs(gy) < tol and gx < -tol:
+            axes.add("+Y")
+    if len(axes) != 1:
+        raise QuantumDslError(f"port_direction: cannot tell the current direction of junction face "
+                              f"{tuple(round(float(v), 3) for v in bbox)} um from the conductors it "
+                              f"touches ({sorted(axes) or 'none'}) — give --direction")
+    return axes.pop()
 
 
 def l_j_henry(q: dict) -> float:
@@ -130,9 +140,10 @@ def eigen_config(mesh, m, ports, out, *, outer, n_modes, target_ghz, order=2,
     elif outer == "absorbing":
         bnd["Absorbing"] = {"Attributes": [mesh.boundary_groups["outer"]], "Order": 1}
     bnd["PEC"] = {"Attributes": pec}
+    metal = [b for c, b in mesh.conductor_bbox_um.items() if not c.startswith(PORT)]
     bnd["LumpedPort"] = [
         {"Index": i + 1, "L": float(l_h), "Attributes": [mesh.conductor_groups[lab]],
-         "Direction": direction or port_direction(mesh.conductor_bbox_um[lab])}
+         "Direction": direction or port_direction(mesh.conductor_bbox_um[lab], metal)}
         for i, (lab, l_h) in enumerate(ports)]
     eps = float(m.materials["substrate"]["eps_r"])
     cfg = {
@@ -153,15 +164,22 @@ def eigen_config(mesh, m, ports, out, *, outer, n_modes, target_ghz, order=2,
 
 
 def run_palace(cfg: Path, n_rank: int, reuse: bool = False) -> dict:
-    """跑 Palace (cwd = config 目录), stdout 落 ``<cfg>.log``。``reuse`` 且 log 已在 = 不重跑, 只读旧 log。"""
-    log = cfg.with_suffix(".log")
-    if not (reuse and log.is_file()):
+    """跑 Palace (cwd = config 目录), stdout 落 ``<cfg>.log``, 失败时落 ``<cfg>.failed.log``。
+    log 首行 = config + 网格的 sha256; ``reuse`` 且首行对得上 = 不重跑, 只读旧 log。开跑前先删旧 log,
+    所以它在就表示最近一次求解成功、postpro 是那一次写的, 失败或中断后残留的 postpro 不会被读到。"""
+    log, failed = cfg.with_suffix(".log"), cfg.with_suffix(".failed.log")
+    mesh = cfg.parent / json.loads(cfg.read_text(encoding="utf-8"))["Model"]["Mesh"]
+    stamp = f"input sha256 {hashlib.sha256(cfg.read_bytes() + mesh.read_bytes()).hexdigest()}\n"
+    if not (reuse and log.is_file() and log.read_text(encoding="utf-8").startswith(stamp)):
+        log.unlink(missing_ok=True)
+        failed.unlink(missing_ok=True)
         env = dict(os.environ, HWLOC_COMPONENTS="-gl")
         r = subprocess.run([_palace_bin(), "-np", str(n_rank), cfg.name], cwd=cfg.parent, env=env,
                            capture_output=True, text=True)
-        log.write_text(r.stdout + "\n--- stderr ---\n" + r.stderr, encoding="utf-8")
+        dest = log if r.returncode == 0 else failed
+        dest.write_text(stamp + r.stdout + "\n--- stderr ---\n" + r.stderr, encoding="utf-8")
         if r.returncode != 0:
-            raise QuantumDslError(f"palace rc={r.returncode} on {cfg}, see {log}\n{r.stdout[-1500:]}")
+            raise QuantumDslError(f"palace rc={r.returncode} on {cfg}, see {dest}\n{r.stdout[-1500:]}")
     txt = log.read_text(encoding="utf-8")
     peak = re.findall(r"peak per-node memory usage is:.*Total ([\d.]+\w)", txt)
     ndof = re.findall(r"Level \d+ \(p = \d+\): (\d+) unknowns", txt)
@@ -217,9 +235,15 @@ def lom_linear_ghz(e_c_ghz: float, e_j_ghz: float) -> float:
 
 # ---------------------------------------------------------------- 主流程
 
-def run(meta_path, out, *, scale=1.0, outer=None, n_rank=4, n_modes=None, order=2,
+def run(meta_path, out, *, scale=1.0, outer=None, n_rank=4, n_modes=None, order=None,
         reuse=False, direction=None) -> dict:
     m = load_meta(meta_path)
+    solver = dict(m.solver or {})
+    if "amr" in solver:
+        raise QuantumDslError("eigen_check: solver.amr refines only the electrostatic mesh, the two solves "
+                              "would no longer share one mesh — remove it from the meta")
+    order = solver["order"] = int(order or solver.get("order", 2))      # 两次求解同阶
+    m = replace(m, solver=solver)
     if scale != 1.0:
         m = replace(m, mesh={**m.mesh, **{k: scale * float(m.mesh[k])
                                           for k in ("max_size_um", "min_size_um")}})
@@ -309,9 +333,9 @@ def main(argv=None) -> int:
     ap.add_argument("--outer", choices=OUTER)
     ap.add_argument("--np", type=int, default=4, dest="n_rank")
     ap.add_argument("--n", type=int, dest="n_modes")
-    ap.add_argument("--order", type=int, default=2)
-    ap.add_argument("--direction", choices=("+X", "+Y"), help="全部端口的 Direction (默认按结面长边猜)")
-    ap.add_argument("--reuse", action="store_true", help="out 里已有 Palace log/postpro 时不重跑, 只重算汇总")
+    ap.add_argument("--order", type=int, help="两次求解的单元阶数 (默认 = meta 的 solver.order)")
+    ap.add_argument("--direction", choices=("+X", "+Y"), help="全部端口的 Direction (默认按结面与导体相接的边判断)")
+    ap.add_argument("--reuse", action="store_true", help="out 里已有输入相同且成功的求解时不重跑, 只重算汇总")
     a = ap.parse_args(argv)
     s = run(a.meta, a.out, scale=a.scale, outer=a.outer, n_rank=a.n_rank,
             n_modes=a.n_modes, order=a.order, reuse=a.reuse, direction=a.direction)

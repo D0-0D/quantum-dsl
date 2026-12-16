@@ -118,6 +118,75 @@ def test_geo_route_lifts_faces_and_rejects_other_heights(tmp_path):
         build(replace(m, extract={"blocks": [{"name": "x", "components": ["A"]}]}), tmp_path / "b")
 
 
+def _geo_step_chip(tmp_path, z, ground="none"):
+    """比特片上的 A 加一步手写 .geo: 载片层 cpw 的 P (60×60), 画在高度 z, 没有蚀刻。"""
+    (tmp_path / "h.geo").write_text(
+        f'SetFactory("OpenCASCADE");\np = news; Rectangle(p) = {{300, -30, {z}, 60, 60}};\n'
+        'Physical Surface("metal::cpw::P::line") = {p};\n', encoding="utf-8")
+    return _chip(tmp_path, _pad("A", "ta") + "- {geo: h.geo}\n", ground)
+
+
+def test_geo_step_on_the_carrier_keeps_its_net(tmp_path):
+    """layout 里手写步骤的面抬到载片高度后仍带 Physical 名: GDS 与网格里都有 P。"""
+    import gdstk
+
+    from quantum_dsl import build
+    r = build(_geo_step_chip(tmp_path, 0), tmp_path / "out")
+    (cell,) = gdstk.read_gds(str(r["gds"])).top_level()
+    assert sum(p.area() for p in cell.polygons if p.layer == 2) == pytest.approx(60 ** 2)
+    assert len(yaml.safe_load(r["config"].read_text())["Boundaries"]["Terminal"]) == 2
+
+
+def test_geo_step_must_be_drawn_at_z0(tmp_path):
+    """P 没有蚀刻, 载片地盖住它是短路。画在 z = 0 时报短路; 直接画在层高度会逃过检查, 所以不允许。"""
+    from quantum_dsl import QuantumDslError, compile_layout
+    for z, msg in ((0, "'P' and 'GND'.*short"), (10, "draw everything at z = 0")):
+        with pytest.raises(QuantumDslError, match=msg):
+            compile_layout(_geo_step_chip(tmp_path, z, "{sheet: {layer: cpw, margin_um: 50}}"))
+
+
+def test_ground_sheets_of_two_layers_at_one_height(tmp_path):
+    """同一高度的两层各铺一片地: 外框只取本层的金属, 互不重叠; 本层没有金属时报错。"""
+    import gdstk
+
+    from quantum_dsl import QuantumDslError, build_gds, compile_layout
+    layers = {"m1": {"kind": "conductor", "gds": [1, 0]}, "m2": {"kind": "conductor", "gds": [2, 0]}}
+    m = _chip(tmp_path, _pad("A", "m1", gap=10) + _pad("B", "m2", (2000, 0), gap=10),
+              "{sheet: [{layer: m1, margin_um: 50}, {layer: m2, margin_um: 50}]}", layers)
+    (cell,) = gdstk.read_gds(str(build_gds(compile_layout(m), m, tmp_path / "a.gds"))).top_level()
+    for lay in (1, 2):
+        assert sum(p.area() for p in cell.polygons if p.layer == lay) == pytest.approx(180 ** 2 - 100 ** 2 + 80 ** 2)
+    with pytest.raises(QuantumDslError, match="no metal faces on layer 'm2'"):
+        compile_layout(_chip(tmp_path, _pad("A", "m1", gap=10), "{sheet: {layer: m2}}", layers))
+
+
+def test_blocks_see_carrier_metal_drawn_at_height(tmp_path):
+    """手写 .geo 不写 z_um、把地直接画在载片高度: 分块同样报错, 否则块里无声地少了载片地。
+    载片上没有金属时可以分块。"""
+    from quantum_dsl import QuantumDslError, build, load_meta
+    (tmp_path / "g.meta.yaml").write_text(textwrap.dedent("""\
+        schema: quantum-dsl/meta/1
+        geo: g.geo
+        materials:
+          substrate: {eps_r: 10.0, thickness_um: 430}
+          carrier: {eps_r: 11.45, thickness_um: 300, gap_um: 10}
+        airbox: {top_um: 400, bottom_um: 500, side_um: 150}
+        mesh: {max_size_um: 200, min_size_um: 20}
+        extract: {blocks: [{name: x, components: [A]}]}
+        """), encoding="utf-8")
+    for z in (0, 10):
+        (tmp_path / "g.geo").write_text(
+            'SetFactory("OpenCASCADE");\na = news; Rectangle(a) = {0, 0, 0, 80, 80};\n'
+            'Physical Surface("metal::1::A::pad") = {a};\n'
+            f'g = news; Rectangle(g) = {{200, 0, {z}, 80, 80}};\n'
+            'Physical Surface("ground::1::G::sheet") = {g};\n', encoding="utf-8")
+        if z:
+            with pytest.raises(QuantumDslError, match="carrier ground plane"):
+                build(load_meta(tmp_path / "g.meta.yaml"), tmp_path / "bad")
+        else:
+            assert build(load_meta(tmp_path / "g.meta.yaml"), tmp_path / "ok")["blocks"][0]["labels"] == ("A",)
+
+
 def test_carrier_route_uses_carrier_dielectric(tmp_path):
     """载片层上的定长路由用载片的 ε_r 与厚度算 λ_g, 比特片层上的用衬底。"""
     from quantum_dsl import compile_layout, guided_wavelength

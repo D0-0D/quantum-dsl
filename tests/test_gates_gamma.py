@@ -54,10 +54,12 @@ def test_gamma_phase_ramp_sign_matches_open_loop_z_only(monkeypatch):
     = tools/gambetta2011.py 的开环 Z-only (实验室系 1.3428e-3; 同参数 RWA 模型 1.3399e-3); 高斯开环 1.6e-2 是对照
     (γ 符号反了会离 1.34e-3 很远)。"""
     pytest.importorskip("supergrad")
+    import scipy.optimize
     import supergrad.utils.optimize as so
 
     from quantum_dsl import gates
     monkeypatch.setattr(so, "scipy_minimize", lambda f, x0, **kw: types.SimpleNamespace(x=x0))
+    monkeypatch.setattr(scipy.optimize, "least_squares", lambda f, x0, **kw: types.SimpleNamespace(x=x0))
     monkeypatch.setattr(gates, "_drag_starts", lambda l1: {"z_only": {"beta": 0.0, "gamma": l1 ** 2 / 4}})
     r = gates.simulate_gates({"qubits": [Q1]}, [{"name": "X", "kind": "x_drag", "qubit": "Q1",
                                                  "t_gate_ns": 10.0, "levels": 5, "drag_gamma": True}])[0]

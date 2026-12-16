@@ -281,11 +281,14 @@ def test_gates_missing_dependency_raises_before_fem(tmp_path, monkeypatch):
 
 def test_converge_scales_mesh_and_diffs_finest_two(tmp_path, monkeypatch):
     """契约「网格收敛」: 每档 mesh 尺寸同比缩放、各自整片求解, convergence.yaml 记最细两档的
-    相对变化 (细 − 次细)/|细|。桩: 细档 C_AA 25.25 vs 粗档 25 → (25.25 − 25)/25.25, 其余不变 = 0。"""
+    相对变化 (细 − 次细)/|细|。桩: 细档 C_AA 25.25 vs 粗档 25 → (25.25 − 25)/25.25, 其余不变 = 0。
+    meta 带 ``gates:`` 时各档不跑门 (收敛表用不到), 没装 ``.[gates]`` 也能扫。"""
     from quantum_dsl import QuantumDslError, converge
+    monkeypatch.setitem(sys.modules, "supergrad", None)          # = 没装
+    meta = _two_pads_meta(tmp_path, gates=[{"name": "XA", "kind": "x_drag", "qubit": "A", "t_gate": "10ns"}])
     _fake_palace(monkeypatch, lambda run: [[25.25 if run == "mesh_x1" else 25.0, -2.0],
                                            [-2.0, 25.0]])
-    r = converge(TWO_PADS_META, tmp_path, scales=(1, 2))
+    r = converge(meta, tmp_path, scales=(1, 2))
     doc = yaml.safe_load(r["convergence"].read_text(encoding="utf-8"))
     assert doc == r["doc"]
     assert [(x["scale"], x["max_size_um"], x["min_size_um"]) for x in doc["runs"]] == [
@@ -414,3 +417,22 @@ def test_tune_ignores_noise_dominated_secant(tmp_path, monkeypatch):
     with pytest.warns(UserWarning, match="not converged"):
         r = tune(meta, tmp_path / "out")
     assert [h["knobs"]["A.w"] for h in r["history"]] == pytest.approx([80, 92.88, 106.35], abs=0.01)
+
+
+def test_tune_power_law_needs_positive_finite_values(tmp_path, monkeypatch):
+    """契约「tune」: 比例律 x ← x·(y*/y)^(1/p) 过不了 0 —— 几何旋钮初值 ≤ 0 在第一次 FEM 之前 raise (放置坐标、
+    放置坐标为 0、模板默认值各一例); 核对项实测为 inf (没有 port 时的 T1_port_us) 会把旋钮一步推到 0, 同样 raise。"""
+    from quantum_dsl import QuantumDslError, tune
+    _fake_palace(monkeypatch, lambda run: [[25.0, -2.0], [-2.0, 25.0]])
+
+    def run(param, **target):
+        return tune(_meta_copy(tmp_path, "two_pads_layout.meta.yaml",
+                               targets={"qubits": {"A": {**target, "tol": "0.5%"}}},
+                               tune={"knobs": [{"param": param, "target": f"A.{next(iter(target))}", "law": 1}]}),
+                    tmp_path / "out")
+    for param, value in (("A.at.0", "-80"), ("A.at.1", "0"), ("A.gap", "0")):
+        with pytest.raises(QuantumDslError, match=f"knob '{param}'.* = {value} .*must be > 0"):
+            run(param, C_sigma_fF=30.0)
+        assert not (tmp_path / "out").exists()
+    with pytest.raises(QuantumDslError, match="A.T1_port_us = inf"):
+        run("A.w", T1_port_us=50.0)

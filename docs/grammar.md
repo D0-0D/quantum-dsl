@@ -243,7 +243,7 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
 |---|---|---|---|
 | `targets.source` | str | 可选 | 期望值的出处，原样写进 `validation.source` |
 | `targets.qubits.<name>` | `{C_sigma_fF: 99.3, tol: 8%}` | `qubits` / `couplings` / `resonators` / `readout` 四段至少写一项 | 对某个 qubit 的结果字段给出期望值和容差 |
-| `targets.couplings[]` | `{pair: [QB1, CPLR], beta: 0.0364, tol: 20%}` | 同上 | 对一对 qubit 之间的耦合量给出期望值和容差 |
+| `targets.couplings[]` | `{pair: [QB1, CPLR], beta: 0.0347, tol: 20%}` | 同上 | 对一对 qubit 之间的耦合量给出期望值和容差 |
 | `targets.resonators.<name>` | `{f_r_GHz: 7.2, tol: 0.2%}` | 同上 | 对某个谐振腔的结果字段给出期望值和容差 |
 | `targets.readout[]` | `{pair: [Q1, R1], chi_MHz: -0.2, tol: 3%}` | 同上 | 对一对 qubit 与腔之间的读出量给出期望值和容差 |
 | `tune.knobs[]` | `{param: Q1.arm_L, target: Q1.anharmonicity_exact_MHz, law: -1, bounds: [150, 500]}` | 写了 `tune` 就必填 | 按 target 优化 layout 时的 knob（§3.5）。每个参数对准一条 targets 核对项 |
@@ -273,9 +273,9 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
       carrier: {eps_r: 11.45, thickness_um: 430, gap_um: 10}
     airbox: {top_um: 510, bottom_um: 500, side_um: 200}
     ```
-  - 几何步骤不变，仍在二维平面里画，用 `layers: {metal: cpw}` 把 template 放到载片上。
+  - 几何步骤不变，仍在 z = 0 平面里画，用 `layers: {metal: cpw}` 把 template 放到载片上。layout 的 template 和手写步骤画在别的高度会报错，画在层高度也不行。
   - 同一高度的两个导体层相碰算短路，不同高度的上下重叠不算。
-  - 有载片层时不能用 `extract.blocks`。
+  - 有载片层时不能用 `extract.blocks`。不写 `z_um`、把面直接画在载片高度的手写 `.geo` 也一样。载片只有介质、没有金属时可以用。
 - `layers.<id>.gds`：
   - 有层表时，GDS 按层映射，`gds.by_role` 被忽略。
   - 没给 `gds` 的层不进 GDS。整张表都没给，就不输出 GDS。
@@ -334,10 +334,11 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
     - `<版图步骤>.<模板参数>`；
     - `<步骤>.E_J` 或 `<步骤>.L_J`。步骤上没有这个键时，去找 meta 文件里同名的 qubit；
     - `<步骤>.length.f_r`；
-    - 列表下标，如 `<步骤>.at.1`（放置位置的 y）。比例律要求这个值 > 0，所以要让参照物放在原点。
+    - 列表下标，如 `<步骤>.at.1`（放置位置的 y）。
   - `target` 是一条 targets 核对项的引用名，例如 `Q1.f01_exact_GHz` / `R1.f_r_GHz` / `Q1~R1.chi_MHz`。
   - 参数和目标必须一一对应：每个 `param` 只出现一次，每个 `target` 也只出现一次。
   - 几何参数必须给 `law`，含义是 target ∝ param^law，只要趋势方向对就行。结参数不接受 `law`。
+  - 比例律要求几何参数的初值 > 0，否则在第一次电磁仿真之前报错。调放置坐标时，把参照物放在原点，或者翻转坐标方向。
   - `bounds` 可选。几何参数用 µm，E_J / f_r 用 SI 单位。
 
 #### `targets:` 的核对结果
@@ -477,7 +478,7 @@ gates:
 
 运行方面的说明：
 
-- `build(solve=True)` 在整个芯片的 `results.yaml` 里追加 `gates` 段，位置在 `validation` 之后。用 `blocks=` 按 block 求解时不跑门仿真，只发告警。`tune` 的各轮不跑，只在最终版 results 上跑一次。
+- `build(solve=True)` 在整个芯片的 `results.yaml` 里追加 `gates` 段，位置在 `validation` 之后。用 `blocks=` 按 block 求解时不跑门仿真，只发告警。`tune` 的各轮不跑，只在最终版 results 上跑一次。`converge` 的各档也不跑。
 - 没装 `.[gates]` 时，`build(solve=True)` / `tune` 在划分网格之前就报错。
 - results.yaml（`tune` 还有 tune.yaml）先写到磁盘，再跑门仿真。所以门仿真阶段出错不会丢掉有限元结果。
 - 门误差里看不到静态 ZZ，因为 CR 门误差的定义允许在门前后加任意的单比特修正。ZZ 在 `hamiltonian.couplings[].zz_MHz` 里。想约束它，就把它写进 `targets.couplings`。
@@ -614,8 +615,8 @@ template 的查找方式：对 `templates` 里的每个目录，依次找 `<dir>
 | `{sheet: [{layer: m1, …}, {layer: m2, …}]}` | 多层各建一张。没有建地的层上的蚀刻面被丢弃 |
 
 - `none` 用于 flip-chip 的简化写法：地在 carrier chip 上，对应接地盒的顶面 `airbox.top_um`。
-- 单层 `sheet` 的做法：先取 layout 里全部 metal 面（不分层）的包围盒，四周外扩 margin（默认 0）得到矩形，再减去该层全部蚀刻工具面（template 的 `etch` 加手写的 `etch:`）。如果蚀刻把整张地都减光了，会报错。
-- 载片地写成 `{sheet: {layer: cpw, margin_um: 300}}`，其中 `cpw` 是载片层。它盖住两片芯片上的全部器件，载片上没有其他金属时也可以建。
+- 单层 `sheet` 的做法：先取该层的 metal 面加上其他高度的 metal 面的包围盒（同一高度的其他层不算），四周外扩 margin（默认 0）得到矩形，再减去该层全部蚀刻工具面（template 的 `etch` 加手写的 `etch:`）。如果蚀刻把整张地都减光了，会报错。
+- 载片地写成 `{sheet: {layer: cpw, margin_um: 300}}`，其中 `cpw` 是载片层。它盖住比特片上的全部器件，载片上没有其他金属时也可以建。
 
 手写步骤的规则：
 

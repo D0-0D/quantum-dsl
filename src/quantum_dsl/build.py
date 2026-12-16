@@ -67,7 +67,7 @@ def _palace_bin() -> str:
     if not binpath or not Path(binpath).is_file():
         raise QuantumDslError(
             "build(solve=True): Palace binary not found — set PALACE_BIN")
-    return binpath
+    return os.path.abspath(binpath)      # 求解时 cwd = config 目录, 相对路径 (tools/palace_remote.sh) 会找不到
 
 
 def _run_palace(cfg_path: Path) -> None:
@@ -287,7 +287,7 @@ def build(meta, out_dir, solve: bool = False, blocks=None, *, gates: bool = True
     manifest[/blocks][/capacitance/results]; 有 gds 时另有 gds_png; 版图路线另有
     layout (Layout 记账: qubits / subsystems / ports))。
 
-    ``gates=False``: meta 的 ``gates:`` 只在网格化前查名字, 不做门仿真 (tune 各轮用; 门只在终版上跑)。
+    ``gates=False``: meta 的 ``gates:`` 只在网格化前查名字, 不做门仿真 (tune 各轮与 converge 各档用; tune 的门只在终版上跑)。
 
     ``blocks`` = ``extract.blocks`` 里的块名列表 (或 ``"all"``) 时**只做这些块**:
     跳过整片网格与 config (整片可能比单块大两个数量级, 本机跑不动), 于是 ``mesh`` /
@@ -331,7 +331,16 @@ def build(meta, out_dir, solve: bool = False, blocks=None, *, gates: bool = True
             raise QuantumDslError(
                 f"build: unknown block name(s) {unknown}; extract.blocks has {names}")
         blocks_spec = [b for b in blocks_spec if b.get("name") in want]
-    if blocks_spec and any(sp.get("z_um") for sp in m.layers.values()):
+    on_carrier = any(sp.get("z_um") for sp in m.layers.values())
+    if blocks_spec and not on_carrier and m.geo_path and m.materials.get("carrier"):
+        # 手写 .geo 可以不写 z_um、把面直接画在载片高度, 只能看几何。载片上没有金属时分块与单片器件相同, 不拦
+        from ._gmsh import geo_model
+        with geo_model(src) as gmsh:
+            on_carrier = any(gmsh.model.getBoundingBox(2, t)[5] > 1e-3
+                             for dim, p in gmsh.model.getPhysicalGroups(2)
+                             if parse_physical_name(gmsh.model.getPhysicalName(dim, p)).role in ("metal", "ground")
+                             for t in gmsh.model.getEntitiesForPhysicalGroup(dim, p))
+    if blocks_spec and on_carrier:
         raise QuantumDslError("build: extract.blocks keeps only the listed metal nets, so a block would lose the "
                               "carrier ground plane — solve a flip-chip layout with carrier layers as a whole")
 
@@ -441,7 +450,7 @@ def converge(meta, out_dir, scales=(1.0, 0.6)) -> dict:
     ``build(solve=True)`` 落在 ``out/mesh_x<s>/``; 最细两档的相对变化 (细 − 次细)/|细| 逐个 C 元素与
     hamiltonian 数值字段写进 ``out/convergence.yaml``。返回 ``{runs: [build 结果…], convergence: path, doc}``。
     代价 = 各档求解之和, 细档单元数 ∝ s⁻³ (0.6 ≈ ×4.6); ``PALACE_BIN=tools/palace_remote.sh`` 同样适用。
-    只缩放尺寸 (h 加密), 边缘细化渐变区 10 → 130 µm 与 order 不动。"""
+    各档不跑门仿真 (收敛表用不到)。只缩放尺寸 (h 加密), 边缘细化渐变区 10 → 130 µm 与 order 不动。"""
     m = meta if isinstance(meta, Meta) else load_meta(meta)
     ss = sorted({float(s) for s in scales}, reverse=True)
     if len(ss) < 2 or ss[-1] <= 0:
@@ -452,7 +461,7 @@ def converge(meta, out_dir, scales=(1.0, 0.6)) -> dict:
     runs, docs, rows = [], [], []
     for s in ss:
         sizes = {k: s * float(m.mesh[k]) for k in ("max_size_um", "min_size_um")}
-        r = build(replace(m, mesh={**m.mesh, **sizes}), out / f"mesh_x{s:g}", solve=True)
+        r = build(replace(m, mesh={**m.mesh, **sizes}), out / f"mesh_x{s:g}", solve=True, gates=False)
         runs.append(r)
         docs.append(yaml.safe_load(Path(r["results"]).read_text(encoding="utf-8")))
         rows.append({"scale": s, **sizes, "results": str(r["results"])})

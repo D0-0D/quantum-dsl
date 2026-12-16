@@ -92,12 +92,10 @@ def iso_pulse(q, t_g, levels=LEVELS) -> dict:
 
 
 def pair(dev, j_scale, levels=LEVELS) -> dict:
-    """两比特缀饰系统; 节点名 a = Q1, b = Q2 → 态 |i_a i_b⟩ 的下标 i_a·d + i_b。"""
+    """两比特缀饰系统; 节点名 a = Q1, b = Q2 → 态 |i_a i_b⟩ 的下标 i_a·d + i_b。杂化太强标不出态时 ``_dressed`` raise。"""
     lam, (na, nb) = _dressed([("a", *dev["Q1"]), ("b", *dev["Q2"])], dev["J"] * j_scale, levels)
     d = levels
     comp = np.array([0, 1, d, d + 1])
-    if not abs(na[0, d]) > 10 * abs(na[0, 1]):
-        raise QuantumDslError("crosstalk_1q: dressed-state labelling failed (n_a does not connect |00⟩–|10⟩)")
     return {"lam": lam, "na": na, "nb": nb, "d": d, "comp": comp, "w": {"a": lam[d], "b": lam[1]},
             "zz": lam[d + 1] - lam[d] - lam[1], "J": dev["J"] * j_scale}
 

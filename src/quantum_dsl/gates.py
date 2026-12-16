@@ -13,7 +13,8 @@
 * **X 门** (Gambetta, Motzoi, Merkel & Wilhelm, PRA 83, 012308 (2011) = arXiv:1011.1949):
   Eq. 3.2 截断高斯 (t_g = 4σ, 单位面积) → ``E(t) = A·[Ω_G cos ω_d t − (β/Δ)·Ω̇_G sin ω_d t]``, Δ = 2π·α (rad/ns),
   A = π/n₀₁ × ``amp``。标定 (amp, β, δ₀ = ω₀₁ − ω_d) = 论文 §IV C 的「x 高斯 + y 导数 + 常失谐」族 (Eq. 4.46, γ = 0),
-  SuperGrad 的 jax 梯度 + L-BFGS 最小化 log₁₀(1 − F), 初值 = 一阶最优闭式 β = λ₁/2 (Eq. 4.41, λ₁ = n₁₂/n₀₁)。
+  SuperGrad 的 jax 梯度 + L-BFGS 最小化 log₁₀(1 − F), 初值 = 一阶最优闭式 β = λ₁/2 (Eq. 4.41, λ₁ = n₁₂/n₀₁);
+  再以残差形式的最小二乘收尾 (长门上 L-BFGS 会半路停住)。
   opt-in ``drag_gamma: true``: 再放开时变失谐 γ (δ = δ₀ + γΩ_G²/Δ, App. B 相位斜坡) + 论文一阶解多起点 (``_drag_starts``)。
   同法标定 β ≡ 0 给高斯基线 (DRAG 的收益 = 两者之比)。F = 计算子空间平均门保真度含泄漏 (Pedersen 2007; d = 2 时
   = 论文 Eq. 3.4 的六轴态平均, 测试逐位对过), 在驱动系里比, **不给**虚 Z 补偿 (论文口径: 相位误差算误差)。
@@ -52,7 +53,8 @@ def _supergrad():
 
 def _dressed(qubits, j_ghz: float, levels: int):
     """SuperGrad 静态系统: ``qubits = [(节点名, E_C GHz, E_J GHz)]`` (+ 两个时的耦合 J GHz) →
-    (Λ rad/ns 以基态为零, [各比特 n 算符 (缀饰基)])。缀饰态按裸积基标签排 (节点按名字排序, 调用方用 'c' < 't')。"""
+    (Λ rad/ns 以基态为零, [各比特 n 算符 (缀饰基)])。缀饰态按裸积基标签排 (节点按名字排序, 调用方用 'c' < 't');
+    两比特杂化太强、标不出 |01⟩ / |10⟩ 时 raise。"""
     import jax.numpy as jnp
     import numpy as np
     from supergrad.helper import Helper
@@ -82,8 +84,19 @@ def _dressed(qubits, j_ghz: float, levels: int):
     st = Static()
     st.graph, st.share_params, st.unify_coupling = graph, False, False
     lam, ns = st.matrices(st.all_params)
-    lam = np.asarray(lam)
-    return lam - lam[0], [np.asarray(n) for n in ns]
+    lam, ns = np.asarray(lam), [np.asarray(n) for n in ns]
+    if len(qubits) == 2:
+        # 近共振时 |01⟩ / |10⟩ 强杂化, 下标 1 / levels 不再对应确定的比特状态。mix = 一个比特的 n 把 |00⟩ 连到另一比特
+        # 激发态的份额; 两个比特算出来差几个百分点, 取小的, 结果与控制 / 目标的次序无关。
+        (a, b), d = ns, levels
+        mix = min(abs(a[0, 1] / a[0, d]), abs(b[0, d] / b[0, 1]))
+        if not mix < 0.1:
+            raise QuantumDslError(
+                f"gates: dressed states cannot be labelled |01>, |10> — charge matrix-element ratio {1 / mix:.3g} "
+                f"(needs > 10), dressed f01 difference {abs(lam[d] - lam[1]) / _TWO_PI * 1e3:.4g} MHz at "
+                f"J = {j_ghz * 1e3:.4g} MHz, (name, E_C GHz, E_J GHz) = {qubits}; move the two f01 apart (E_J) "
+                f"or weaken the coupling")
+    return lam - lam[0], ns
 
 
 def _propagate(lam, drive, eps, w_d: float, t_ns: float):
@@ -143,8 +156,10 @@ def _drag_starts(lam1: float) -> dict:
 
 
 def _x_drag(spec: dict, q: dict) -> dict:
+    import jax
     import jax.numpy as jnp
-    import numpy as np
+    from jax.flatten_util import ravel_pytree
+    from scipy.optimize import least_squares
     from supergrad.utils.fidelity import compute_average_fidelity_with_leakage as fid
     from supergrad.utils.optimize import scipy_minimize
 
@@ -160,7 +175,8 @@ def _x_drag(spec: dict, q: dict) -> dict:
     k_gamma, phi_end = math.pi ** 2 / alpha, float(_gaussian_sq_integral(t_g, t_g, t_g / 4))
 
     def block(x):
-        """驱动系 (ω_d = ω01 − δ₀) 里的 2×2 计算块: U = e^{−i(Λ − ω_d·N)T}·U_I。"""
+        """驱动系 (ω_d = ω01 − δ₀) 里从计算空间出发的两列: U = e^{−i(Λ − ω_d·N)T}·U_I。前两行 = 2×2 计算块, 其余 = 泄漏
+        (泄漏行的相位没有乘, 不影响误差)。"""
         def eps(t):                                   # ε = Ωx + iΩy ⇔ E = Ωx cos ω_d t + Ωy sin ω_d t
             g, dg = gaussian(t, t_g, t_g / 4)
             e = math.pi / n01 * x["amp"] * (g - 1j * x["beta"] / alpha * dg)
@@ -168,18 +184,32 @@ def _x_drag(spec: dict, q: dict) -> dict:
                 e = e * jnp.exp(1j * x["gamma"] * k_gamma * _gaussian_sq_integral(t, t_g, t_g / 4))
             return e
 
-        m = _propagate(lam, n, eps, w01 - x["detuning"], t_g)[:2, :2]
+        u = _propagate(lam, n, eps, w01 - x["detuning"], t_g)[:, :2]
         frame = jnp.array([1.0, jnp.exp(-1j * x["detuning"] * t_g)])
         if "gamma" in x:
             frame = frame * jnp.array([1.0, jnp.exp(-1j * x["gamma"] * k_gamma * phi_end)])
-        return frame[:, None] * m
+        return u.at[:2].multiply(frame[:, None])
 
     def calibrate(x0, **fixed):
-        res = scipy_minimize(lambda x: jnp.log10(1 - fid(target, block({**x, **fixed}))), x0,
-                             method="L-BFGS-B", options={"maxiter": 200})
-        x = {**res.x, **fixed}
-        m = np.asarray(block(x))
-        return x, 1 - float(fid(target, m)), 1 - float(np.trace(m.conj().T @ m).real) / 2
+        """L-BFGS 选盆地, 再由最小二乘 (LM) 走到谷底。log₁₀(1 − F) 的谷窄而弯, 门长 ≳ 50 ns 时 L-BFGS 常停在 β 的初值附近
+        (误差高 2–4 个量级, ``res.success`` 分不出来), 换起点或参数标度只是少停几次; 残差形式从停住的地方几步就到。"""
+        def loss(x):                                  # 下限: 1 − F 舍入到 ≤ 0 时 log 不出 NaN
+            return jnp.log10(jnp.maximum(1 - fid(target, block({**x, **fixed})[:2]), 1e-16))
+
+        res = scipy_minimize(loss, x0, method="L-BFGS-B", options={"maxiter": 200})
+        v0, unravel = ravel_pytree(res.x)
+
+        @jax.jit
+        def residual(v):                              # ‖r‖² = 1 − F (physics §15.3: 泄漏 + 计算块偏离目标门的部分)
+            u = block({**unravel(v), **fixed})
+            off = u[:2] - target * jnp.trace(target @ u[:2]) / 2
+            r = jnp.concatenate([u[2:].ravel() / math.sqrt(2), off.ravel() / math.sqrt(3)])
+            return jnp.concatenate([r.real, r.imag])
+
+        v = least_squares(residual, v0, jac=jax.jit(jax.jacfwd(residual)), method="lm", x_scale="jac").x
+        x, r = {**unravel(v), **fixed}, residual(v)
+        # 误差与泄漏按平方和报, 不从 1 里减: 最优值到 1e-14 时相减会得到负数
+        return x, float(r @ r), float(jnp.sum(jnp.abs(block(x)[2:]) ** 2)) / 2
 
     one, zero = jnp.asarray(1.0), jnp.asarray(0.0)
     extra = {}

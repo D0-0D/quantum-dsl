@@ -11,7 +11,7 @@
   闭式反推 (C_Σ*, E_J*) —— 结旋钮从 E_J* 起步, 两者记进 ``tune.yaml`` 的 ``closed_form`` (画几何前就知道要多大的 C_Σ)。
 * **几何旋钮** (模板参数 / ``<步骤>.length.f_r``) 按声明的比例律 ``target ∝ param^law`` 一步:
   ``x ← x·(y*/y)^(damping/p)``; 有上一轮时 p 换成观测指数 ``ln(y/y₀)/ln(x/x₀)`` (与声明同号且在其 ¼–4 倍内才用;
-  步子小时重网格噪声会给出离谱的指数) —— 律只需趋势对。
+  步子小时重网格噪声会给出离谱的指数) —— 律只需趋势对。乘法更新过不了 0: 初值须 > 0, 第一次 FEM 之前查。
 * 停: 全部旋钮的核对项 pass (tol 就是判据), 或 ``max_iter`` 用完 (warn)。
 
 产物: ``out/iter_<k>/`` = 每轮的完整配置 + build 产物 (各带 manifest); ``out/<layout>`` + ``out/<meta>`` = 终版配置
@@ -139,7 +139,12 @@ def tune(meta, out_dir) -> dict:
             defaults = (_load_template(tname, tdirs).doc.get("params") or {}) if tname else {}
         if st is None:
             raise QuantumDslError(f"{where}: no layout step / meta qubit named {k['step']!r}")
-        knobs.append({**k, "slot": _slot(st, k["path"], defaults, where)})
+        slot = _slot(st, k["path"], defaults, where)
+        if k["path"] not in JUNCTION_KNOBS and not _get(slot) > 0:
+            raise QuantumDslError(f"{where} = {_get(slot):g} in {m.layout_path.name}: the start value must be > 0 — "
+                                  f"the power law cannot leave or cross zero (for at.<i>: put the reference "
+                                  f"element at the origin or flip the coordinate direction)")
+        knobs.append({**k, "slot": slot})
     checks = m.targets["checks"]
     max_iter, damping = m.tune["max_iter"], m.tune["damping"]
 
@@ -191,8 +196,8 @@ def tune(meta, out_dir) -> dict:
             break
         for k in (k for k in knobs if k["path"] not in JUNCTION_KNOBS):   # 几何旋钮: 比例律 / 对数割线
             x, y, ys = _get(k["slot"]), rows[k["check"]]["actual"], rows[k["check"]]["expected"]
-            if not y * ys > 0:
-                raise QuantumDslError(f"tune: {k['target']} = {y:.4g} has the wrong sign for target "
+            if not 0 < y * ys < math.inf:     # inf = 没有衰减通道的 T1: 一步就把旋钮推到 0
+                raise QuantumDslError(f"tune: {k['target']} = {y:.4g} has the wrong sign (or is 0 / inf) for target "
                                       f"{ys:.4g} — a power law cannot cross zero")
             p = k["law"]
             x0, y0 = prev.get(k["param"], (x, y))

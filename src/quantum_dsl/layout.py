@@ -351,7 +351,8 @@ class Layout:
                 self.P.setNumber(f"{base}_{k}", [v])
 
     def _merge(self, path: Path, where: str) -> tuple[list[int], list[tuple[int, int]]]:
-        """merge 一个 .geo, 返回 (新面 tags, 新 Physical 组)。"""
+        """merge 一个 .geo, 返回 (新面 tags, 新 Physical 组)。新面都须画在 z = 0。"""
+        from ._gmsh import _Z_TOL_UM
         # merge 的文件解析完即关闭, 里面定义的 Macro 随之失效: 同进程第二次跑版图 (出 GDS / 网格 / 分块) 时守卫跳过定义、
         # Call 读已关闭的文件 → gmsh 段错误 (2026-09-16 实测)。Include 的文件 gmsh 不关, 宏库走 Include (lib/cpw_macros.geo)。
         if _MACRO.search(path.read_text(encoding="utf-8", errors="replace")):
@@ -367,6 +368,13 @@ class Layout:
             raise QuantumDslError(f"{where}: gmsh cannot parse {path.name}: {exc}") from exc
         self.occ.synchronize()
         new = sorted(t for _, t in self.gmsh.model.getEntities(2) if t not in before)
+        # 短路检查、接触判断、地片裁剪都在抬高之前做, 先画到层高度的面会逃过它们
+        for t in new:
+            bb = self.gmsh.model.getBoundingBox(2, t)
+            if max(abs(bb[2]), abs(bb[5])) > _Z_TOL_UM:
+                raise QuantumDslError(
+                    f"{where}: {path.name} draws face {t} at z = {bb[2]:g} .. {bb[5]:g} um — layout steps "
+                    f"draw everything at z = 0, layers.<id>.z_um lifts it to the chip surface")
         pnew = sorted(set(self.gmsh.model.getPhysicalGroups(2)) - pbefore)
         return new, pnew
 
@@ -977,10 +985,13 @@ class Layout:
             layer, margin = sh.get("layer"), float(sh.get("margin_um", 0))
             if self._chip_layer(layer, "layout ground.sheet")["kind"] != "conductor":
                 raise QuantumDslError(f"layout ground.sheet: layer {layer!r} is not a conductor layer")
-            # 外框取全部金属 (不分层): 载片上的地要盖住比特片上的器件, 即使载片上没有别的金属
-            cond = [t for t, f in self.faces.items() if f.role == "metal"]
+            # 外框取本层的金属加其他高度的金属: 载片上的地要盖住比特片上的器件, 即使载片上没有别的金属。
+            # 同一高度的其他层不算, 它们的金属在本层没有蚀刻, 盖上去就是短路
+            z = self.meta.layer_z_um(layer)
+            cond = [t for t, f in self.faces.items()
+                    if f.role == "metal" and (f.layer == layer or self._z(t) != z)]
             if not cond:
-                raise QuantumDslError("layout ground.sheet: the layout has no metal faces")
+                raise QuantumDslError(f"layout ground.sheet: no metal faces on layer {layer!r}")
             inf = float("inf")
             x0, y0, x1, y1 = inf, inf, -inf, -inf
             for t in cond:
@@ -1037,8 +1048,8 @@ class Layout:
                         f"on layer {f1.layer!r}" + (f" / {f2.layer!r} (same z_um)" if f1.layer != f2.layer else "")
                         + f" (faces {t1}, {t2}) — a short. Missing etch/gap?")
         place_faces(self.gmsh, [(t, self._z(t)) for t in self.faces])
-        # 挂名: 编排器生成的组按 keep 挂; 手写组在 merge 时就已建好, 分块时整体拆掉再按 keep 重挂
-        # (逐组 removePhysicalGroups 只拆块外的, 之后出网格 gmsh 段错误 —— 2026-09-16 chen_2025_3x3_hand 实测)
+        # 挂名: 编排器生成的组按 keep 挂; 手写组在 merge 时就已建好, 分块时只留 keep、place_faces 抬高过的面会丢组,
+        # 这两种情况整体拆掉再重挂 (逐组 removePhysicalGroups 只拆块外的, 之后出网格 gmsh 段错误 —— 2026-09-16 chen_2025_3x3_hand 实测)
         gen: dict[str, list[int]] = {}
         hand: dict[str, list[int]] = {}
         for t, f in self.faces.items():
@@ -1049,7 +1060,7 @@ class Layout:
         clash = sorted(set(gen) & self.names)
         if clash:
             raise QuantumDslError(f"layout: Physical name(s) {clash} clash with hand-written ones")
-        if self.keep is not None:
+        if self.keep is not None or any(self._z(t) for t in self.faces):
             self.gmsh.model.removePhysicalGroups()
             for name in self.names:          # 名字表与组分开存: 不删, 重挂的组拿不到名字 (读回 ''), 残留名让出网格时 gmsh 崩
                 self.gmsh.model.removePhysicalName(name)
