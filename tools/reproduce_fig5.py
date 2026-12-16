@@ -12,7 +12,13 @@
 
 系数 a, b, g, d0 即论文式 4.46 的 alpha, beta, gamma, delta_0。曲线代号: G 蓝, Z 黑, Y 红, O 紫。
 图 5 的 lambda_j 是 1, sqrt2, 2, sqrt6; 论文正文写的 1, sqrt2, sqrt3, 2 不能复现图 5 (--text 用正文的数值)。
-结束时检查 raw 与论文图 5(a) 的 log10 之差小于 0.001。结果写到 build/gambetta2011/fig5_rerun.json。"""
+结束时检查 raw 与论文图 5(a) 的 log10 之差小于 0.001。结果写到 build/gambetta2011/fig5_rerun.json。
+
+    python tools/reproduce_fig5.py --check    # 先跑过上面的命令; 约 20 秒
+
+冻结图 5(b) 紫线的最优系数, 只换积分方法和步数重新求误差: 四阶 Magnus, 中点法, SuperGrad 的 sesolve (也是
+中点法), SciPy 的 DOP853。
+结果写到 build/gambetta2011/fig5_check.json。"""
 from __future__ import annotations
 
 import json
@@ -122,6 +128,67 @@ def run(sigma):
     return row
 
 
+def hamiltonian(p, sigma):
+    """论文式 2.8 的 H(t), t 可以是数组。只给 --check 用, 与 P.propagate 里的写法互相独立。"""
+    def h(t):
+        om, dom = P.gauss(np.atleast_1d(t), 4*sigma, sigma)
+        up = np.tril(DRIVE)*(p["a"]*om - 1j*p["b"]*dom/P.D2)[:, None, None]/2
+        diag = P.D2*J*(J-1)/2 + (p["g"]*om**2/P.D2 + p["d0"])[:, None]*J
+        return up + up.conj().transpose(0, 2, 1) + np.eye(5)*diag[:, None, :]
+    return h
+
+
+def midpoint(p, sigma, steps):
+    dt = 4*sigma/steps
+    w, v = np.linalg.eigh(hamiltonian(p, sigma)((np.arange(steps) + .5)*dt))
+    return P.total((v*np.exp(-1j*w*dt)[:, None, :]) @ v.conj().transpose(0, 2, 1))
+
+
+def dop853(p, sigma):
+    from scipy.integrate import solve_ivp
+    h = hamiltonian(p, sigma)
+    sol = solve_ivp(lambda t, u: (-1j*h(t)[0] @ u.reshape(5, 2)).ravel(), (0, 4*sigma), np.eye(5, 2, dtype=complex).ravel(),
+                    method="DOP853", rtol=3e-14, atol=1e-15)
+    return sol.y[:, -1].reshape(5, 2)
+
+
+def supergrad_sesolve(p, sigma, steps):
+    """SuperGrad 的 sesolve (每步在中点取矩阵指数)。astep 是时间点数, 比步数多 1。"""
+    import jax.numpy as jnp
+    import supergrad
+
+    from quantum_dsl.gates import gaussian
+    tg = 4*sigma
+    om, dom = (lambda t: math.pi*gaussian(t, tg, sigma)[0]), (lambda t: math.pi*gaussian(t, tg, sigma)[1])
+    op = {k: jnp.asarray(SYSTEM[k]) for k in ("h0", "hx", "hy", "hz")}
+    ham = [op["h0"] + p["d0"]*op["hz"], [op["hx"], lambda t, _: p["a"]*om(t)/2],
+           [op["hy"], lambda t, _: -p["b"]*dom(t)/P.D2/2], [op["hz"], lambda t, _: p["g"]*om(t)**2/P.D2]]
+    return np.asarray(supergrad.sesolve(ham, jnp.eye(5, dtype=complex)[:, :2], jnp.array([0., tg]),
+                                        options={"astep": steps + 1, "trotter_order": None})[-1])
+
+
+def check():
+    rows = json.loads((P.OUT/"fig5_rerun.json").read_text(encoding="utf-8"))["rows"]
+    pulses = [r["opt"]["bO"][1] for r in rows]
+    error = lambda u: float(sum(residual(u)**2))
+    magnus = lambda p, s, n: P.total(P.propagate(SYSTEM, p, 4*s, steps=n))
+    s, p, steps = 1.4, pulses[SIGMA.index(1.4)], [44, 88, 175, 350, 700, 1400, 2800, 5600, 11200]
+    out = {"sigma": s, "pulse": p, "steps": steps, "magnus4": [error(magnus(p, s, n)) for n in steps],
+           "midpoint": [error(midpoint(p, s, n)) for n in steps],
+           "supergrad": [error(supergrad_sesolve(p, s, n)) for n in steps], "dop853": error(dop853(p, s)),
+           "all_sigma": {"sigma": SIGMA, "magnus4": [error(magnus(q, t, None)) for q, t in zip(pulses, SIGMA)],
+                         "midpoint": [error(midpoint(q, t, 40000)) for q, t in zip(pulses, SIGMA)],
+                         "supergrad": [error(supergrad_sesolve(q, t, 40000)) for q, t in zip(pulses, SIGMA)],
+                         "dop853": [error(dop853(q, t)) for q, t in zip(pulses, SIGMA)]}}
+    (P.OUT/"fig5_check.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    print(f"sigma = {s}, 系数冻结\n  步数    四阶 Magnus     中点法       SuperGrad")
+    for row in zip(steps, out["magnus4"], out["midpoint"], out["supergrad"]):
+        print("%6d  %12.5e  %12.5e  %12.5e" % row)
+    print(f"DOP853  {out['dop853']:12.5e}\n\nsigma   四阶 Magnus    中点法       SuperGrad     DOP853    (中点法和 SuperGrad 用 40000 步)")
+    for row in zip(*out["all_sigma"].values()):
+        print("%4.1f  %12.5e  %12.5e  %12.5e  %12.5e" % row)
+
+
 def main():
     with ProcessPoolExecutor(min(len(SIGMA), os.cpu_count()), mp_context=multiprocessing.get_context("spawn")) as ex:
         rows = list(ex.map(run, SIGMA))
@@ -144,4 +211,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    check() if "--check" in sys.argv else main()
