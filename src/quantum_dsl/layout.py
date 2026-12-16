@@ -7,18 +7,20 @@
   放置型 ``at/rot/mirror`` 或连接型 ``from/to``), ``geo`` (手写 ``.geo``, 只增不改),
   ``route`` (= 连接型 template 的别名)。最后 ``ground: {sheet: …}`` 建地并减去全部蚀刻工具面。
 * **模板 = 局部坐标 ``.geo`` (不打 Physical 名) + 同名 ``.yaml`` 接口** (params / layers 槽位 /
-  islands / external / etch / junction / ports / outputs / steps)。编排器 = 调用点: 置毒输出变量
+  islands / external / etch / junction / ports / outputs / steps)。编排器 = 调用点: 输出变量先填 NaN
   → 设参数 → ``merge`` → 差集拿新面 → 按位姿 ``affineTransform`` → 读输出变量 → 层槽位映射到
   芯片层 → 按实例名挂 Physical。模板可嵌套 (``steps:``), 端口 / 外挂面可再导出。
 * **层是模板的局部命名空间**: 槽位只声明 kind 要求, 实例上 ``layers: {slot: chip_layer}`` 重定位
   (同名兼容可省), 层性质由 meta ``layers:`` 表决定。
+* **高度**: 所有步骤都在 z = 0 平面里画二维图形, 收尾时按层的 ``z_um`` 抬到位 (载片层 = ``carrier.gap_um``)。
+  短路检查与接触判断按高度分组: 同一高度的两个导体层相碰也是短路, 不同高度的上下重叠不算。
 * **端口** = 端面中点 + 外法向 (rad) + 宽 + 层 + 等效长度; 路由只接端口, 宽度继承, 两口必须正对
   (``planner: cpw`` 模板除外: ``route.plan_cpw`` 在芯片坐标里规划直段 + 圆弧 (曼哈顿框架或 Dubins), 位姿恒等, 原语按列表变量注入)。
   **路由是电连接**: 两端外挂面 + 路由自身面并成一个 net; net 名来自岛 (恰一个岛端 → 该岛;
   零岛端 → 步骤名; 两岛端 → raise)。
-* **纪律** (全部 raise, 不静默): 输出变量 NaN 置毒; 手写步骤前后已有面原样存在 (增量原则);
+* **检查** (不满足即 raise): 输出变量都已赋值 (预填 NaN); 手写步骤前后已有面原样存在 (增量原则);
   Physical 全名唯一; 每块面恰被一个 net 认领; 未连接的外挂面; 层槽位存在且 kind 兼容; role 与层
-  kind 一致; 不同 net 同层导体面相交 (``occ.getDistance == 0``) = 短路。
+  kind 一致; 不同 net 同高度导体面相交 (``occ.getDistance == 0``) = 短路。
 
 角度: YAML 里 ``rot`` 写**度**; 模板输出的端口法向是 ``.geo`` 算的 **rad**。长度一律 µm。
 gmsh 惰性 import (import 纯度): 本模块只在 ``Layout`` 被调用时用到 gmsh。
@@ -51,7 +53,7 @@ _TPL_STEP_KEYS = frozenset({"template", "route", "name", "at", "rot", "mirror", 
                             "params", "layers", "length", "E_J", "L_J", "squid", "region", "axis"})
 _PLANNER_PARAMS = ("R", "n_legs", "gap", "lead")   # planner: cpw 模板必须声明的参数 (最小弯半径 / 腿数 / 缝宽 / 端口引出直段)
 _GEO_STEP_KEYS = frozenset({"geo", "frame", "ports", "etch", "layers", "connect"})
-_ENTRY_KEYS = {          # 模板各段每条目的合法键 (拼错 = 静默丢语义, 必须查)
+_ENTRY_KEYS = {          # 模板各段每条目的合法键
     "islands": frozenset({"faces", "layer"}),
     "external": frozenset({"faces", "layer", "if", "inst"}),
     "etch": frozenset({"faces", "layer", "if"}),
@@ -211,7 +213,7 @@ def _load_template(name: str, tdirs) -> _Template:
 
 
 def _refs(value) -> list[str]:
-    """YAML 值里引用的 .geo 变量名 (供置毒)。"""
+    """YAML 值里引用的 .geo 变量名 (merge 之前先填 NaN)。"""
     if isinstance(value, str):
         m = _REF.match(value.strip())
         return [m.group(1)] if m else []
@@ -240,7 +242,7 @@ def _included(geo: Path, seen: set[Path]) -> list[Path]:
 
 
 def _port_refs(ports) -> list[str]:
-    """``ports:`` 段真正读回的 .geo 变量名: 先展开 ``port(i)`` 简写 (否则简写逃过置毒,
+    """``ports:`` 段真正读回的 .geo 变量名: 先展开 ``port(i)`` 简写 (否则简写引用的变量没有预填 NaN,
     模板条件赋值时会读到上一个实例的坐标)。"""
     out: list[str] = []
     for spec in (ports or {}).values():
@@ -410,6 +412,9 @@ class Layout:
         self.occ.synchronize()
 
     # ---- 层 ----------------------------------------------------------------------
+    def _z(self, tag) -> float:
+        return self.meta.layer_z_um(self.faces[tag].layer)
+
     def _chip_layer(self, layer, where: str) -> dict:
         tbl = self.meta.layers
         if layer not in tbl:
@@ -784,10 +789,13 @@ class Layout:
             if "gap" not in params:
                 raise QuantumDslError(f"{where}: wave-length targeting needs a template param "
                                       f"'gap' (CPW slot width)")
-            sub = self.meta.materials.get("substrate") or {}
+            # 介质取线所在的那一片。ponytail: 截面公式只含本片介质与真空, 不含 gap_um 外对面那片的介质或地;
+            # 间隙与缝宽同量级时线电容会被低估 (physics §9), 需要更准时改用二维截面求解。
+            chip = "carrier" if self.meta.layer_z_um(ends[0][1].layer) else "substrate"
+            sub = self.meta.materials.get(chip) or {}
             for k in ("eps_r", "thickness_um"):
                 if k not in sub:
-                    raise QuantumDslError(f"{where}: length.{mode} needs meta.materials.substrate.{k}")
+                    raise QuantumDslError(f"{where}: length.{mode} needs meta.materials.{chip}.{k}")
             f = parse_quantity(spec["f_r"])
             gw = guided_wavelength(f, w * 1e-6, params["gap"] * 1e-6,
                                    float(sub["thickness_um"]) * 1e-6,
@@ -820,7 +828,8 @@ class Layout:
         """两端并入 net: 外挂面 (与其端口) 改挂 net, 岛端只记账。``body`` = 本步骤画的 net 金属面,
         每一端都必须被它碰到 (否则爪 / 岛与路由体之间隔着缝, 却已记成同一 net); 端口只能连一次。"""
         def touches(tags):
-            return any(self.occ.getDistance(2, u, 2, v)[0] <= _TOL for u in body for v in tags)
+            return any(self._z(u) == self._z(v) and self.occ.getDistance(2, u, 2, v)[0] <= _TOL
+                       for u in body for v in tags)
         for ref, _ in ends:                   # 端口留在表里 (供手写步骤读变量), 但只能连一次 (同一表里重复也算)
             if ref in self.used:
                 raise QuantumDslError(f"{where}: port {ref!r} already used by another connection")
@@ -968,9 +977,10 @@ class Layout:
             layer, margin = sh.get("layer"), float(sh.get("margin_um", 0))
             if self._chip_layer(layer, "layout ground.sheet")["kind"] != "conductor":
                 raise QuantumDslError(f"layout ground.sheet: layer {layer!r} is not a conductor layer")
-            cond = [t for t, f in self.faces.items() if f.layer == layer and f.role == "metal"]
+            # 外框取全部金属 (不分层): 载片上的地要盖住比特片上的器件, 即使载片上没有别的金属
+            cond = [t for t, f in self.faces.items() if f.role == "metal"]
             if not cond:
-                raise QuantumDslError(f"layout ground.sheet: no metal faces on layer {layer!r}")
+                raise QuantumDslError("layout ground.sheet: the layout has no metal faces")
             inf = float("inf")
             x0, y0, x1, y1 = inf, inf, -inf, -inf
             for t in cond:
@@ -997,6 +1007,7 @@ class Layout:
 
     # ---- 收尾: 校验 + 挂名 ------------------------------------------------------------
     def _finish(self) -> None:
+        from ._gmsh import place_faces
         pending = sorted({f.ext for f in self.faces.values() if f.component is None})
         if pending:
             raise QuantumDslError(
@@ -1008,14 +1019,14 @@ class Layout:
             raise QuantumDslError(
                 f"layout: face(s) {orphans} are not claimed by any island/external/etch/"
                 f"junction/Physical name — templates must export or delete every face")
-        # 短路: 不同 net 的导体面同层相交
+        # 短路: 不同 net 的导体面在同一高度相交
         cond = [(t, f) for t, f in self.faces.items()
                 if f.role in ("metal", "ground") and
                 self.meta.layers[f.layer]["kind"] == "conductor"]
         bbs = {t: self.gmsh.model.getBoundingBox(2, t) for t, _ in cond}
         for i, (t1, f1) in enumerate(cond):
             for t2, f2 in cond[i + 1:]:
-                if f1.layer != f2.layer or f1.component == f2.component:
+                if self._z(t1) != self._z(t2) or f1.component == f2.component:
                     continue
                 a, b = bbs[t1], bbs[t2]
                 if a[0] > b[3] + _TOL or b[0] > a[3] + _TOL or a[1] > b[4] + _TOL or b[1] > a[4] + _TOL:
@@ -1023,7 +1034,9 @@ class Layout:
                 if self.occ.getDistance(2, t1, 2, t2)[0] <= _TOL:
                     raise QuantumDslError(
                         f"layout: conductors {f1.component!r} and {f2.component!r} touch/overlap "
-                        f"on layer {f1.layer!r} (faces {t1}, {t2}) — a short. Missing etch/gap?")
+                        f"on layer {f1.layer!r}" + (f" / {f2.layer!r} (same z_um)" if f1.layer != f2.layer else "")
+                        + f" (faces {t1}, {t2}) — a short. Missing etch/gap?")
+        place_faces(self.gmsh, [(t, self._z(t)) for t in self.faces])
         # 挂名: 编排器生成的组按 keep 挂; 手写组在 merge 时就已建好, 分块时整体拆掉再按 keep 重挂
         # (逐组 removePhysicalGroups 只拆块外的, 之后出网格 gmsh 段错误 —— 2026-09-16 chen_2025_3x3_hand 实测)
         gen: dict[str, list[int]] = {}

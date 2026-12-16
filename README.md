@@ -1,13 +1,17 @@
 # quantum_dsl
 
-超导量子芯片版图 DSL —— native Gmsh `.geo`（µm）**或**版图 `*.layout.yaml`（模板 `.geo` + yaml 接口，与手写 `.geo` 同一 gmsh 模型混用）+ `*.meta.yaml` →
-{ **GDS**（gdstk）· **3D 网格**（gmsh）→ **Palace** 静电 → 电容矩阵 } →
-拼装（共享节点 + Schur）→ 电路模型（逆电容 LOM / SQUID / TL 谐振器 + χ / CPW）。
+超导量子芯片版图 DSL。一份声明式输入走完从版图到门误差的链路：
 
-纯 Python ≥ 3.13，核心依赖只有 `pyyaml` / `shapely` / `threadpoolctl`；`gmsh` / `gdstk` 为 optional extra；无 qiskit_metal。
+```
+.geo (µm) 或 *.layout.yaml (模板 + 手写 .geo)  +  *.meta.yaml
+  → GDS (gdstk) · 3D 网格 (gmsh) → Palace 静电 → 电容矩阵
+  → 电路参数 (比特的 E_C / f01 / α, 耦合 g, 静态 ZZ; 读出腔的 g / χ / κ)
+  → 可选 tune (按设计指标自动调整版图参数, 每轮重新仿真)
+  → 可选门仿真 (SuperGrad: DRAG X / CR 门误差)
+```
 
-**v4.0**（2026-08-26）+ **版图编排**（2026-09-12）+ **Chen 2025 圆盘比特 3×3**（2026-09-13）。金属用**零厚度片 imprint** 表示（不是 v3 的挖空），整条链 ≈3 000 行；
-35 条测试；two_pads 回归锚实测**逐位复现**，Sung et al. PRX 11, 021058 论文器件 C_Σ 对论文在 ±8% 内。
+纯 Python ≥ 3.13，只有 Python API。核心依赖 `pyyaml` / `shapely` / `threadpoolctl`；`gmsh` / `gdstk` / `supergrad` 是 optional extra；无 qiskit_metal。
+验证情况：两焊盘算例重复运行结果逐位相同；Sung 等 2021（PRX 11, 021058）器件的比特总电容与论文相差在 8% 以内；Chen 等 2025 圆盘比特的实测非谐性，在 flip-chip 间隙取 9.9 ± 0.7 µm 时与计算相符。
 
 ## 安装与运行
 
@@ -30,13 +34,13 @@ QDSL_RUN_PALACE_SUNG=1 PALACE_BIN=tools/palace_remote.sh QDSL_REMOTE_HOST=<主�
 
 | 想知道 | 看 |
 |---|---|
-| 怎么上手、文档地图 | [`docs/README.md`](docs/README.md) |
-| 架构、模块地图、公共 API、`build()` 产物 | [`docs/architecture.md`](docs/architecture.md) |
-| 为什么这么算、数值可信到哪一位、每条公式的出处 | [`docs/physics.md`](docs/physics.md) |
-| `.geo`、`meta.yaml`、版图 `layout.yaml` 与模板怎么写 | [`docs/grammar.md`](docs/grammar.md) |
-| 例子（two_pads / 分块 / sung 论文器件 / 宏库 / 版图与模板库 `lib/`） | [`examples/README.md`](examples/README.md) |
-| 契约（条目 ↔ 测试） | [`SPEC.md`](SPEC.md) |
-| 汇报材料（展示 / 备问 / 演示手册） | [`docs/report/`](docs/report/README.md) |
+| 文档地图 | [`docs/README.md`](docs/README.md) |
+| 代码结构、对外的函数、`build()` 写出的文件 | [`docs/architecture.md`](docs/architecture.md) |
+| 计算方法与依据、结果的可信程度、公式出处 | [`docs/physics.md`](docs/physics.md) |
+| `.geo`、`meta.yaml`、版图 `layout.yaml` 与 template 怎么写 | [`docs/grammar.md`](docs/grammar.md) |
+| 例子（two_pads / 划分 block / sung 论文器件 / 宏库 / 版图与 template 库 `lib/`） | [`examples/README.md`](examples/README.md) |
+| 软件必须做到的事，每条对应哪些测试 | [`docs/SPEC.md`](docs/SPEC.md) |
+| 汇报材料（结题报告 + 两套阶段汇报） | [`docs/report/`](docs/report/README.md) |
 
 ## 分支
 

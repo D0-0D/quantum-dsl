@@ -1,211 +1,223 @@
-# 架构：从版图到哈密顿量
+# 代码结构
 
-> **本文档的定位**：给要**改代码**的人看。数据流、模块地图与依赖、把所有阶段串起来的绑定键、公共 API、
-> `build()` 的产物，以及几条不写就会被再踩一遍的设计原则。物理口径与数值依据在
-> [`physics.md`](physics.md)，输入文件语法在 [`grammar.md`](grammar.md)。
-> 行数与 `文件:行号` 为 v4.0（2026-08-26）实测，版图编排（2026-09-13）后复核。
+本文面向要修改代码的人，说明数据怎样流过各个模块、模块之间怎样依赖、对外有哪些函数、`build()` 会写出哪些文件，以及几条设计约定。计算方法的依据见 [`physics.md`](physics.md)，输入文件的写法见 [`grammar.md`](grammar.md)。
 
----
+## 1. 概述
 
-## 1. 一句话
+quantum_dsl 用两类文件描述一块超导量子芯片。一类是几何：Gmsh 的 `.geo` 文件，或者由 template 拼成的 layout 文件 `*.layout.yaml`，长度单位是微米。另一类是 meta 文件 `*.meta.yaml`，写材料、仿真区域、网格尺寸、约瑟夫森结的参数和 target。
 
-`quantum_dsl` 把一颗超导量子芯片拆成**两层输入**——几何（native Gmsh `.geo`，**µm**）与物理参数
-（`*.meta.yaml` sidecar）——一个 `build()` 调用同时产出**流片版图（GDS）**和**静电仿真网格**，
-跑 **Palace** 解出 **Maxwell 电容矩阵**，再用**逆电容 LOM** 换算成 transmon 哈密顿量参数
-（E_C、f01、非谐 α、耦合 g）。纯 Python，无 qiskit_metal。
+调用一次 `build()`，软件会生成流片用的 GDS 版图和静电仿真用的三维网格，调用 Palace 求出各导体之间的电容矩阵，再由电容矩阵算出比特的充电能 E_C、跃迁频率 f01、非谐性 α 和比特之间的耦合强度 g。在此基础上还可以按 target 自动调整版图参数，以及仿真量子门的误差。
+
+整个软件是一个纯 Python 包，只提供函数接口，没有命令行工具。
 
 ## 2. 数据流
 
 ```
-  examples/two_pads.geo ───────────────┐
-  (几何: OCC, µm, 四段 Physical 名)     │
-                                       ├──► build_gds ──► two_pads.gds          ① GDS 分叉 (µm verbatim, 旁路网格)
-                                       │        └──► render_gds_png ──► two_pads.gds.png   (预览: 金属浅 / 缝深 / jj 品红)
-  examples/two_pads.meta.yaml ─────────┤
-  (材料 / airbox / mesh / solver /     │
-   gds.by_role / circuit_model /       ├──► build_mesh ──► two_pads.msh         ② 3D 网格 (零厚度导体片 imprint)
-   extract.blocks)                     │        │
-                                       │        └──► palace_config ──► two_pads.json   ③ Palace 静电 config
-                                       │                    │
-                                       │   solve=True ──► Palace ──► postpro/terminal-C.csv
-                                       │                                  │
-                                       │                    parse_capacitance ──► Cap (Maxwell fF)   ④ 电容矩阵
-                                       │                                  │
-                                       │   [extract.blocks: block_A.geo/.msh/.json ×N ──► assemble (共享节点累加 + Schur)]
-                                       │                                  │
-                                       └──► solve_circuit_model ◄─────────┘             ⑤ 逆电容 LOM
-                                                    │
-                                             results.yaml  {capacitance, hamiltonian: {qubits[E_C,f01,α], couplings[β,g]}}
-                                             manifest.yaml {inputs/outputs sha256}
-                                                    │
-                       meta gates: ──► simulate_gates (SuperGrad, jax) ──► results.yaml gates[]   ⑥ 门仿真
-                                       transmon(E_C,E_J) + J·n·n (J = 8β√E_C E_C) → DRAG X / CR 标定 → error / leakage
+  几何文件 (.geo 或 .layout.yaml)  ──┐
+                                     ├─► build_gds ─────► <名字>.gds 和预览图 <名字>.gds.png      第 1 步
+  参数文件 (.meta.yaml) ─────────────┤
+                                     ├─► build_mesh ────► <名字>.msh                             第 2 步
+                                     │        │
+                                     │        └─► palace_config ─► <名字>.json                   第 3 步
+                                     │                  │
+                                     │        运行 Palace ─► postpro/terminal-C.csv
+                                     │                  │
+                                     │        parse_capacitance ─► 电容矩阵                      第 4 步
+                                     │                  │
+                                     └─► solve_circuit_model ◄──┘                               第 5 步
+                                              │
+                                        results.yaml, manifest.yaml
+                                              │
+                                        simulate_gates ─► results.yaml 的 gates 段              第 6 步
 ```
 
-**读法**：左边两份文件是全部输入；①–③ 不需要 Palace，几秒完成；④⑤ 只在 `solve=True` 时发生；⑥ 只在 meta 有 `gates:` 时跟在⑤后面
-（也可对任何已有 results 单独调 `simulate_gates`，不重跑 FEM）。
-几何源也可以是**版图** `*.layout.yaml`（meta `layout:` 代替 `geo:`）：`compile_layout` 把模板实例（`.geo` + yaml）、
-手写 `.geo` 步骤与端口到端口的路由按顺序写进**同一个 gmsh 模型**，产出可调用的 `Layout`；`geo_model(layout)` 重放它，
-①② 不变；编排器顺手生成 `circuit_model.qubits`（结）与 `subsystems`（谐振器长度）。
-`resonator_lumped_lc` / `dispersive_shift_hz` 经 `circuit_model.resonators` 接进⑤（2026-10-04）；`cpw` 仍是独立解析计算器（版图定长路由用它算 λ_g 与 Z0）。
+第 1 到 3 步不需要 Palace，几秒钟就能完成。第 4、5 步只在调用 `build(..., solve=True)` 时执行。第 6 步只在 meta 文件里写了 `gates:` 时执行；也可以对已有的结果文件单独调用 `simulate_gates`，不必重新做电磁仿真。
 
-## 3. 绑定键：`role::layer::component::primitive`
+几何来自 layout 文件时，`compile_layout` 先把 template、手写的 `.geo` 片段和 port 之间的连线按顺序画进同一个 gmsh 模型，得到一个 `Layout` 对象。之后的步骤把它当作几何文件使用。`compile_layout` 同时生成比特列表和读出腔列表，所以用 template 拼出来的版图不必在 meta 文件里手写这些条目。
 
-`.geo` 里每个语义面挂一个 Physical 名，四段用 `::` 分隔：
+meta 文件里写了 `extract.blocks` 时，芯片被分成几个 block 分别求解。各 block 的电容矩阵可以用 `assemble()` 合并成一个。
 
-| 段 | 取值 | 谁消费 |
+`tune()` 在 `build()` 之上循环：每一轮修改版图参数、重新求解，直到 target 全部满足。
+
+## 3. 导体的命名
+
+`.geo` 文件里每个有意义的面都有一个名字，由 `::` 分隔的四段组成：`role::layer::component::primitive`。
+
+| 段 | 取值 | 用途 |
 |---|---|---|
-| `role` | `metal` / `ground` / `jj`（`substrate` / `port` / `symmetry` 保留，v4.0 的 mesh 不接受） | `build_mesh` 分拣：metal → Terminal，ground → 接地面，jj → 从几何删除；`gds.by_role` 映射 GDS 图层 |
-| `layer` | 整数 | 只进 GDS 映射时用作分组信息 |
-| **`component`** | 任意标识符 | **电学岛（net）**：电容矩阵行列标签、`circuit_model.island(s)`、`assemble` 的节点名、`extract.blocks.components` —— 全部用它 |
-| `primitive` | 任意标识符（pad / cpw / …） | 仅注释性质 |
+| `role` | `metal`、`ground`、`jj` | `metal` 是参加仿真的导体；`ground` 是接地的金属；`jj` 是约瑟夫森结，画进 GDS 但不参加静电仿真 |
+| `layer` | 整数或标识符 | 决定这个面画到 GDS 的哪一层 |
+| `component` | 标识符 | 导体名 |
+| `primitive` | 标识符 | 只起注释作用 |
 
-**component 段 = 电学岛，不是器件**。同名 = 同导体（多个面并成一个 Terminal）；浮动（差分）transmon 的
-两块 pad 必须是不同 component（`QB1_t` / `QB1_b`），器件归组写在 meta 的 `circuit_model.qubits[].islands`。
-把两块 pad 写成同一 component 会被并成一个 Terminal，等于把结短路——v3 实测这样 C_Σ 错 1.70× 而测试全绿。
+导体名把所有步骤串在一起。电容矩阵的行和列、meta 文件里比特引用的导体（`island` 或 `islands`）、划分 block 时每块包含的导体（`extract.blocks[].components`）、合并电容矩阵时的节点，用的都是 `component` 这一段。
 
-C 矩阵行序 = `Mesh.labels` = `sorted(metal component)`，是全链唯一真相源（`mesh.py:47-49`）；
-`palace_config` 的 `Terminal.Index`、`parse_capacitance` 的 labels、`solve_circuit_model` 的 labels 都以它对齐。
+名字相同的面属于同一块导体，仿真时合并成一个 terminal。因此导体名对应的是一块连通的金属，而不是一个器件。floating transmon 有两块金属，要起两个导体名，例如 `QB1_t` 和 `QB1_b`，再在 meta 文件里用 `islands: [QB1_t, QB1_b]` 说明它们组成一个比特。如果两块金属用了同一个名字，它们会被当成一块，相当于把结短路，算出的电容是错的，程序无法发现这种错误。
 
-## 4. 模块地图
+电容矩阵的行列顺序是所有 `metal` 导体名按字典序排列的结果，保存在 `Mesh.labels` 里。Palace 配置里的 terminal 编号、读取结果时的标签、电路计算时的标签都按它对齐。
 
-`src/quantum_dsl/`，16 个文件，≈4 000 行（2026-09-18，含版图编排器与自动布线规划器 v2）。顶层 API 扁平（`__init__.py` 全部再导出），内部按阶段分文件。
+## 4. 模块
 
-| 模块 | 行 | 职责 | 契约 |
-|---|---|---|---|
-| `errors.py` | 10 | 唯一异常 `QuantumDslError`（所有可预期失败：输入非法 / 解析失败 / 物理不适定） | import 纯度 |
-| `units.py` | 70 | `parse_length` → µm（裸数 = µm）；`parse_quantity` → SI（**必须带单位**） | 单位 |
-| `geo.py` | 84 | `parse_physical_name` 四段名校验（层段整数或标识符）；`load_geo(source)` → `Geo(physicals, bbox_um)` | .geo 加载 |
-| `_gmsh.py` | 70 | 进程级共享 gmsh session 的 `geo_model(source)` 上下文管理器（source = `.geo` 路径或可调用 `Layout`，见 §7） | — |
-| `layout.py` | 1059 | **版图编排器**：`compile_layout(meta) → Layout`；模板加载（`.geo` + yaml）、有序步骤（放置 / 连接 / 手写）、层槽位映射、端口与 net 认领、定长路由、`planner: cpw` 分支（跳过正对检查、位姿恒等、原语列表注入）、`ground: sheet`、纪律校验（NaN 置毒、增量原则、短路、归属、全名唯一） | 版图编排 自动布线 |
-| `route.py` | 993 | **自动布线规划器 v2**（纯 math）：`plan_cpw(start, end, R, length, region, n_legs, width, lead, axis)` / `auto_radius(…)` → 直段 / 圆弧原语；引出 `lead` → 骨架（曼哈顿框架：端弧 + 直 / Z / U / L / 三折模板，按（转弯数, 长度）排序，区域 + 自身净距预筛；`axis: free` = Dubins CSC）→ 填充（`_Run` 工作台：逐弯余量精确——半圆取样点射线 + 角点 / 端点射进加厚半圆 + 两弧外切，界 = region 外框 / 缝 / 自身直段与弧 / 已放的块；单段最少腿，装不下按容量比例分摊到多段；λ 比例缩放）→ 成品净距 / 区域 / 记账自检；`R: auto` 整数二分最大可行半径；装不下 / 出界 raise 并给能装下的最大 R | 自动布线 |
-| `meta.py` | 132 | `load_meta` → `Meta`；`geo`/`layout` 二选一；`layers` 层表校验；未知顶层键 raise；结参数加载时解析成数（`L_J` → H，`E_J` → Hz） | meta 加载 版图编排 |
-| `gds.py` | 143 | `build_gds`：面 → gmsh 粗三角化（圆弧 180 段/2π）→ gdstk 布尔并 → GDS（`unit=1e-6`，µm 逐字；映射按 `layers` 表或 `gds.by_role`）；`render_gds_png`：GDS → PNG 预览（PIL 惰性 import） | GDS build 编排 |
-| `mesh.py` | 301 | `build_mesh`：合成计算域、一次 `fragment` 把导体面 imprint 进 z=0 界面、边缘尺寸场、失效防线、写 msh 2.2；有层表时 drawing 层不进网格、role 须与层 kind 一致 | 网格 |
-| `palace.py` | 135 | `palace_config`（`Model.L0=1e-6`，`Order=2`，Terminal 按 labels）；`parse_capacitance`（CSV 法拉 → fF，mutual 由 Maxwell 代数导出） | Palace |
-| `circuit_model.py` | 631 | `solve_circuit_model` 逆电容 LOM（含浮动双岛差模约化、SQUID；无结导体 resonators / ports / floating 显式处置 → 负载后 f_r、g_qr、χ、κ、Purcell、T1_port）；`transmon_levels_hz` 电荷基精确能级（numpy 惰性）与其逆 `transmon_from_spectrum`（f01, α → E_C, E_J）；`static_zz_hz` 两 transmon 精确对角化的静态 ZZ（couplings 循环包在 `threadpool_limits(1, "blas")` 里，physics §8.2）；`resonator_lumped_lc`；`dispersive_shift_hz`；物理常数 | 电路模型 子系统 读出链路 |
-| `assemble.py` | 129 | `assemble(cells, keep)`：共享节点累加 + Schur 消元 | 拼装 |
-| `cpw.py` | 215 | `lumped_cpw` / `guided_wavelength` / `complete_elliptic_k`（AGM），自洽公式集 | CPW |
-| `cells.py` | 99 | `rounded_polygon`（shapely buffer 往返）；`emit_geo`（发射 OCC `.geo` 文本） | 圆角 cell |
-| `build.py` | 264 | `build(meta, out_dir, solve, *, gates)` 编排（几何源 = `.geo` 或 `compile_layout`）+ manifest + 分块派生 + 跑 Palace + 写 `results.yaml`（先落盘再跑门） | build 编排 分块 two_pads 锚 sung 外部锚 版图编排 |
-| `gates.py` | 247 | **门仿真**（2026-10-28）：`simulate_gates(hamiltonian, gates)` → 每门一条结果；`_dressed` = SuperGrad `SCGraph` → `Transmon`（电荷基）+ `capacitive_coupling`（J = 8β√E_C E_C）→ 缀饰能级 Λ 与 n 算符；`_propagate` = 对 diag(Λ) 的精确相互作用绘景 + SuperGrad `ode_expm`（每步快相位 sinc 精确求积）；`_x_drag` = Gambetta 2011 高斯 + DRAG，SuperGrad `scipy_minimize`（jax 梯度 L-BFGS）标定 + 高斯基线；`_cr` = 平顶 CR，幅度有界一维搜索 + SuperGrad `compute_fidelity_with_1q_rotation_axis`；整段包在 `threadpool_limits(1, "blas")` 里（OpenBLAS 线程争抢让 ≥ 24 维 expm 慢 200×）；supergrad / jax / scipy 全部惰性 | 门仿真 |
-| `tune.py` | 218 | `tune(meta, out)` FEM 在环综合（ANMod 对角特例 + 对数割线，观测指数在 law 的 ¼–4 倍内才用；结旋钮在缓存 C 上二分；第 0 步闭式 C_Σ* / E_J*）：每轮写配置副本 → `build(solve=True, gates=False)`（门名照查、不跑门）→ 更新旋钮；终版 = 普通 layout + meta，results / tune.yaml 落盘后才在终版上跑门 | tune |
-| `__init__.py` | 48 | 再导出；`import quantum_dsl` 不拉起 gmsh / gdstk / shapely | import 纯度 |
+源码在 `src/quantum_dsl/`，共 18 个文件，约 5500 行。下面按用途分组。表中「需求」一列是 [`SPEC.md`](SPEC.md) 里对应条目的名字。
 
-### 依赖图
+读取输入：
 
-```
-          errors ◄──────────────── 所有模块
-             ▲
-   units ◄── meta                         circuit_model ◄── assemble (借 _invert_matrix)
-             ▲                                 ▲
-   geo ◄── cells, gds, mesh, layout            │
-    │                                          │
-   _gmsh (惰性 import gmsh)                    │
-             ▲                                 │
-             └── gds, mesh, palace, layout ────┴──► build   (唯一顶点)
-   cpw  ◄── layout (定长路由用 guided_wavelength)
-   route ◄── layout (planner: cpw 模板: 惰性 import, 纯 math)
-   build ◄── tune (唯一消费者是用户; tune 借 build 的 _results_doc / _validation 在缓存 C 上复算)
-   gates ◄── build, tune (meta gates: 时惰性 import; gates 只依赖 errors, 输入是 results 的 hamiltonian 段 dict)
-```
-
-**读法**：箭头指向被依赖方。无环；`build` 是单次编排者，`tune` 在它之上循环；`cells` 没有内部消费者。
-第三方库全部在函数体内惰性 import：`gmsh`（geo / gds / mesh 经 `_gmsh`）、`gdstk`（gds）、`shapely`（cells）、`supergrad` / `jax` / `scipy`（gates）、`threadpoolctl`（核心依赖：circuit_model 的静态 ZZ 与 gates 都用它把小矩阵 BLAS 压单线程）；
-只有 `yaml` 是顶层 import。
-
-## 5. 公共 API
-
-| 函数 | 签名 → 返回 | 备注 |
+| 模块 | 功能 | 需求 |
 |---|---|---|
-| `parse_length(v)` | `"0.5mm"` / `5` → `500.0` / `5.0`（µm） | 裸数 = µm |
-| `parse_quantity(s)` | `"10nH"` → `1e-8`（SI） | 裸数拒绝 |
-| `load_geo(source)` | → `Geo(.physicals[Physical(name, role, layer, component, primitive)], .bbox_um)` | source = `.geo` 路径或 `Layout`；用 gmsh 解析（fixtures 有变量/宏/Include） |
-| `load_meta(path)` | → `Meta`（字段 = SPEC 词汇；`geo_path` / `layout_path` 已相对 meta 目录解析；`layers` 层表已归一） | |
-| `build_gds(source, meta, out)` | → `Path` | source = `.geo` 路径或 `Layout`；映射（`layers.*.gds` 或 `gds.by_role`）就是选择机制 |
-| `build_mesh(source, meta, out)` | → `Mesh(.path, .labels, .conductor_groups, .domain_groups, .boundary_groups, .num_cells, .num_volume_cells, .conductor_bbox_um)` | 空网格 raise |
-| `palace_config(mesh, meta, out)` | → `dict`（同时写 JSON） | |
-| `parse_capacitance(postpro_dir, labels)` | → `Cap(.labels, .maxwell_fF, .mutual_fF)` | NaN/Inf raise |
-| `solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(), floating=())` | → `CircuitModelResult(.qubits, .couplings, .resonators[ResonatorResult], .readout[ReadoutResult])` | junction = `{name, islands:[1 或 2 个], L_J│E_J│squid}`；resonator = `{name, net, f_r, Z0, mode, drawn}`；port = `{name, net, R}`（SI） |
-| `build(meta, out, solve, blocks, *, gates=True)` | → 产物路径 dict（§6）+ `circuit_model`（合并后的 meta + 版图生成条目） | meta 有 `targets:` 时整片 results 多 `validation` 段；有 `gates:` 时多 `gates` 段（`gates=False` 只查名字不跑，tune 各轮用；缺 `.[gates]` 在网格化之前 raise） |
-| `converge(meta, out, scales=(1.0, 0.6))` | → `{runs, convergence, doc}` | mesh 尺寸同比缩放、各档整片求解，`convergence.yaml` = 最细两档相对变化 |
-| `simulate_gates(hamiltonian, gates)` | → `[{name, kind, t_gate_ns, levels, error, leakage, …}]` | `hamiltonian` = results 的同名段（qubits 的 E_C_GHz / E_J_GHz，couplings 的 β）；`gates` = `load_meta(m).gates`（已校验、时长已转 ns）；要 `.[gates]` extra |
-| `tune(meta, out)` | → `{converged, iterations, meta, layout, results, tune, history}` | meta 须有 `layout:` + `targets:` + `tune:`；`out/iter_<k>/` 每轮完整配置与产物，`out/` 下终版配置 |
-| `assemble(cells, keep)` | → `AssembledMatrix(.labels, .maxwell_fF, .eliminated)` | keep 拼错 raise |
-| `lumped_cpw(freq, line_width, line_gap, substrate_thickness, film_thickness, *, eps_r, loss_tangent, london_penetration_depth)` | → `CpwLumped(Lk, Lext, C, G, Z0, eps_eff, q, lambda_g)` | ⚠ 入参 **SI 米 / Hz** |
-| `guided_wavelength(...)` | → `GuidedWavelength(lambda_g, eps_eff, q, Lk, Lext, C, G)` | 与 `lumped_cpw` 同一段计算 |
-| `resonator_lumped_lc(f_res_hz, z0_ohm, mode)` | → `(C_r, L_r)` | `half_wave` / `quarter_wave` |
-| `dispersive_shift_hz(g, f_r, f01, f12)` | → χ（单边 cavity pull，Hz） | 共振时 raise |
-| `rounded_polygon(points, radius_um)` | → `[(x, y)]` | |
-| `emit_geo(cells)` | → `str`（`load_geo` 可回读） | |
-| `build(meta, out_dir, solve=False)` | → `{gds, gds_png, mesh, config, manifest[, layout][, blocks][, capacitance, results]}` | 见 §6 |
-| `compile_layout(meta)` | → `Layout`（可调用几何源；`.qubits` `.subsystems` `.ports` `.inputs`；`.for_block(components)`） | meta 须有 `layout:` + `layers:`；编译一遍即做全部校验 |
-| `render_gds_png(gds_path, out, jj_layers=(), px_per_um=None, bbox=None)` | → `Path` | 默认长边 2000 px；`tools/gds_png.py` 是其命令行壳 |
-| 常数 | `ELEM_CHARGE`, `H_PLANCK`, `HBAR`, `FLUX_QUANTUM_REDUCED` | SI-2019 |
+| `errors.py` | 定义唯一的异常类 `QuantumDslError`，所有可以预见的错误都抛它 | import 纯度 |
+| `units.py` | `parse_length` 把带单位的长度转成微米；`parse_quantity` 把带单位的物理量转成国际单位制 | 单位 |
+| `geo.py` | `load_geo` 读入几何，返回所有已命名的面和包围盒；`parse_physical_name` 检查四段式名字 | .geo 加载 |
+| `_gmsh.py` | 管理 gmsh 的会话，提供 `geo_model()` 上下文管理器 | — |
+| `meta.py` | `load_meta` 读入 meta 文件，检查每一级的键名，把结参数换算成数值 | meta 加载、targets、tune、门仿真 |
+| `cells.py` | `rounded_polygon` 给多边形倒圆角；`emit_geo` 生成 `.geo` 文本 | 圆角 cell |
 
-## 6. `build()` 的产物
+生成版图：
+
+| 模块 | 功能 | 需求 |
+|---|---|---|
+| `layout.py` | `compile_layout` 读入 layout 文件和 template，按步骤放置 template、连接 port、插入手写几何，并检查短路、未连接的面等错误；最后按层表把各层抬到自己的高度 | 版图编排、自动布线 |
+| `route.py` | `plan_cpw` 在两个 port 之间规划共面波导走线；`auto_radius` 求能走通的最大弯曲半径。只做几何计算。算法见 [`design/auto-route.md`](design/auto-route.md) | 自动布线 |
+
+生成输出文件和求解：
+
+| 模块 | 功能 | 需求 |
+|---|---|---|
+| `gds.py` | `build_gds` 把面写成 GDS；`render_gds_png` 画预览图，载片金属画在比特片金属下面 | GDS |
+| `mesh.py` | `build_mesh` 建立仿真区域（倒装芯片含两片介质），把各层导体面放到层高度并 imprint 进芯片与真空的交界面，设置网格尺寸，生成网格 | 网格 |
+| `palace.py` | `palace_config` 生成 Palace 配置；`parse_capacitance` 读取电容矩阵 | Palace |
+| `build.py` | `build` 依次调用以上各步，运行 Palace，核对 target，写结果文件；`converge` 做网格收敛检查 | build 编排、划分 block、网格收敛、targets |
+
+电路计算及之后的步骤：
+
+| 模块 | 功能 | 需求 |
+|---|---|---|
+| `circuit_model.py` | `solve_circuit_model` 由电容矩阵计算比特、耦合、读出腔的参数；另有 transmon 能级的数值对角化、静态 ZZ、谐振腔等效电路、色散位移等函数 | 电路模型、子系统、读出链路 |
+| `assemble.py` | `assemble` 合并划分 block 求得的电容矩阵 | 拼装 |
+| `cpw.py` | `lumped_cpw`、`guided_wavelength` 计算共面波导的特征阻抗、波长和单位长度参数 | CPW |
+| `tune.py` | `tune` 按 target 反复调整版图参数 | tune |
+| `gates.py` | `simulate_gates` 仿真单比特 X 门和两比特 CR 门，给出门误差 | 门仿真 |
+| `drive.py` | `voltage_drive` 从指定电压端口和浮动结的 Maxwell 矩阵求有符号逆电容、电压系数 | 尚未接入流程 |
+
+### 模块之间的依赖
 
 ```
-<out_dir>/
-├── <stem>.gds            有 GDS 映射时 (layers.*.gds 或 gds.by_role); stem = geo 或 layout 文件名
-├── <stem>.gds.png        同上, GDS 预览 (金属浅 / 缝深 / jj 层品红, 长边 2000 px)
-├── <stem>.msh            msh 2.2, 坐标 µm
-├── <stem>.json           Palace config (Model.Mesh 写相对文件名, cwd = 本目录)
-├── manifest.yaml         {schema, inputs[{path, sha256}], outputs[{path, sha256}]}
-├── block_<name>.geo/.msh/.json ×N        extract.blocks 时 (版图路线不派生 .geo, 在模型内按 component 过滤)
-│                                        build(blocks=[...]) = 只做这几块, 不出整片; solve 时另有 block_<name>.results.yaml
-├── postpro/terminal-C.csv (+ Cm/Cinv)    solve=True: Palace 输出 (SI 法拉)
-└── results.yaml                          solve=True
+errors          被所有模块使用
+units           被 meta、tune 使用
+circuit_model   被 meta、assemble、build、tune 使用
+geo             被 cells、gds、mesh、layout 使用
+_gmsh           被 geo、gds、mesh、layout 使用
+cpw             被 layout 使用（按频率确定连线长度）
+route           被 layout 使用（自动布线 template）
+gds、mesh、palace、layout、meta、circuit_model   被 build 使用
+build、meta、circuit_model、units                被 tune 使用
+gates           被 build、tune 使用
 ```
 
-`results.yaml`：
+模块顶层的 import 没有循环。`circuit_model` 处理孤立导体时需要 `assemble`，这个 import 写在函数内部。
+
+第三方库都在用到它们的函数内部才 import：gmsh、gdstk、PIL、shapely、numpy、supergrad、jax、scipy、threadpoolctl。模块顶层只 import 了 yaml。
+
+## 5. 对外的函数
+
+下表列出 `import quantum_dsl` 后可以直接使用的函数。
+
+| 函数 | 返回 | 说明 |
+|---|---|---|
+| `parse_length(v)` | 微米数 | `"0.5mm"` 得 `500.0`；不带单位的数按微米算 |
+| `parse_quantity(s)` | 国际单位制的数 | `"10nH"` 得 `1e-8`；不带单位报错 |
+| `load_geo(source)` | `Geo` | `source` 是 `.geo` 路径或 `Layout` |
+| `load_meta(path)` | `Meta` | 文件路径已按 meta 文件所在目录解析 |
+| `compile_layout(meta)` | `Layout` | meta 文件须有 `layout:` 和 `layers:`；所有版图检查在这一步完成 |
+| `build_gds(source, meta, out)` | 文件路径 | |
+| `render_gds_png(gds_path, out, jj_layers=(), px_per_um=None, bbox=None, carrier_layers=())` | 文件路径 | 默认长边 2000 像素 |
+| `build_mesh(source, meta, out)` | `Mesh` | 网格为空时报错 |
+| `palace_config(mesh, meta, out, output="postpro")` | 字典 | 同时写出 JSON 文件 |
+| `parse_capacitance(postpro_dir, labels)` | `Cap` | 结果里有 NaN 或无穷大时报错 |
+| `solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(), floating=())` | `CircuitModelResult` | 包含比特、耦合、读出腔、读出四组结果 |
+| `build(meta, out, solve=False, blocks=None, *, gates=True)` | 字典 | 见第 6 节 |
+| `converge(meta, out, scales=(1.0, 0.6))` | 字典 | 各档网格分别求解，比较最细的两档 |
+| `tune(meta, out)` | 字典 | meta 文件须有 `layout:`、`targets:`、`tune:` |
+| `simulate_gates(hamiltonian, gates)` | 列表，每个门一项 | 需要安装可选依赖 `.[gates]` |
+| `assemble(cells, keep)` | `AssembledMatrix` | `keep` 里的名字拼错时报错 |
+| `lumped_cpw(...)`、`guided_wavelength(...)` | 共面波导参数 | 注意这两个函数的长度单位是米，频率单位是赫兹 |
+| `resonator_lumped_lc(f_res_hz, z0_ohm, mode)` | `(C_r, L_r)` | `mode` 取 `half_wave` 或 `quarter_wave` |
+| `dispersive_shift_hz(g, f_r, f01, f12)` | 色散位移，赫兹 | 比特与腔共振时报错 |
+| `transmon_from_spectrum(f01, α)` | `(E_C, E_J)` | 由频率和非谐性反推 |
+| `rounded_polygon(points, radius_um)` | 顶点列表 | |
+| `emit_geo(cells)` | `.geo` 文本 | |
+
+另外还导出了异常类 `QuantumDslError`、函数 `parse_physical_name`、物理常数 `ELEM_CHARGE`、`H_PLANCK`、`HBAR`、`FLUX_QUANTUM_REDUCED`，以及数据类型 `Geo`、`Physical`、`Meta`、`Mesh`、`Cap`、`Layout`、`Port`。
+
+下面几个函数没有在顶层导出，要从子模块里取：`route.plan_cpw`、`route.auto_radius`、`circuit_model.transmon_levels_hz`、`circuit_model.static_zz_hz`、`cpw.complete_elliptic_k`。
+
+## 6. `build()` 写出的文件
+
+```
+<输出目录>/
+├── <名字>.gds              GDS 版图（参数文件里给了图层对应关系时才有）
+├── <名字>.gds.png          GDS 预览图
+├── <名字>.msh              网格，坐标单位微米
+├── <名字>.json             Palace 配置
+├── manifest.yaml           每个输入文件和输出文件的路径与 sha256
+├── block_<块名>.geo/.msh/.json     划分 block 时每个 block 一套; 用 layout 文件时没有 .geo
+├── postpro/                solve=True 时 Palace 的输出，电容矩阵在 terminal-C.csv
+├── postpro_block_<块名>/   按 block 求解时各 block 的 Palace 输出
+├── results.yaml            solve=True 时的计算结果
+└── block_<块名>.results.yaml       按 block 求解时各 block 的计算结果
+```
+
+其中 `<名字>` 是几何文件或 layout 文件的文件名去掉扩展名。打开 AMR（`solver.amr`）时，每一轮的中间结果在 `postpro/iterationK/` 下，最终结果在 `postpro/` 下。
+
+`results.yaml` 的结构：
 
 ```yaml
 capacitance: {labels: [A, B], maxwell_fF: [[..],[..]], mutual_fF: [[..],[..]]}
 hamiltonian:
   method: lumped_oscillator_inverse_cap
-  qubits:    [{name, islands, C_sigma_fF, E_C_GHz, E_J_GHz, f01_GHz, anharmonicity_MHz, EJ_over_EC}, ...]
-  couplings: [{qubit_a, qubit_b, beta, g_MHz, zz_MHz}, ...]   # zz_MHz = 静态 ZZ (physics §8.2)
-validation:  # 仅 meta 有 targets: 时
+  qubits:    [{name, islands, C_sigma_fF, E_C_GHz, E_J_GHz, f01_GHz, anharmonicity_MHz, EJ_over_EC,
+               f01_exact_GHz, anharmonicity_exact_MHz[, T1_port_us]}, ...]
+  couplings: [{qubit_a, qubit_b, beta, g_MHz, zz_MHz}, ...]
+  resonators: [...]        # meta 文件里有读出腔时
+  readout:    [...]        # 同上
+subsystems:  [...]         # meta 文件里写的或版图生成的附加记录
+validation:                # meta 文件里有 targets: 时
   {source, passed, checks: [{qubit | pair, field, expected, tol, actual, deviation, pass}, ...]}
-gates:       # 仅 meta 有 gates: 时 (physics §15)
+gates:                     # meta 文件里有 gates: 时
   - {name, kind: x_drag, t_gate_ns, levels, qubit, f01_GHz, anharmonicity_MHz, error, leakage, gaussian_error,
-     amp, drag_beta, beta_first_order, lambda1, detuning_MHz[, max_error, pass]}
+     amp, drag_beta, beta_first_order, lambda1, detuning_MHz[, drag_gamma, drag_start][, max_error, pass]}
   - {name, kind: cr, t_gate_ns, levels, control, target, ramp_ns, error, leakage, zz_static_MHz, detuning_MHz,
      drive_MHz, drive_first_order_MHz, coupling_J_MHz[, max_error, pass]}
 ```
 
-分块（`extract.blocks`）在 v4.0 里只做到**派生 + 各块 mesh/config**；把各块 Palace 结果喂给
-`assemble()` 再喂 `solve_circuit_model()` 是调用方的事（`build(solve=True)` 只解整片）。
-版图路线下返回 dict 另有 `layout`（`Layout` 记账：`qubits` / `subsystems` / `ports` / `inputs`），`results.yaml` 多一段 `subsystems`。
+`build()` 的返回值是一个字典，包含上述文件的路径。键有 `gds`、`gds_png`、`mesh`、`config`、`manifest`，视情况还有 `layout`、`blocks`、`capacitance`、`results`。另有一项 `circuit_model`，是 meta 文件里的电路条目与版图自动生成的条目合并后的结果。
 
-## 7. 设计原则（每条背后都有一次事故）
+按 block 求解时，`build(blocks=[...], solve=True)` 逐个 block 求解并写出各 block 的结果文件。把各 block 的电容矩阵合并成整个芯片的矩阵再计算电路参数，需要调用方自己调用 `assemble()` 和 `solve_circuit_model()`。
 
-1. **`import quantum_dsl` 轻量**：gmsh / gdstk / shapely 只在用到的函数里 import。测试在子进程里查。
-2. **内部长度一律 µm，唯一 µm→m 换算点是 Palace config 的 `Model.L0 = 1e-6`**（`palace.py:76`）。
-   GDS 也 µm 逐字（`unit=1e-6`）。v3 曾用 `occ.dilate` 把模型缩放到米——那是全量几何重建，会静默损伤几何。
-3. **gmsh session 进程级共享、从不 finalize**（`_gmsh.py`）：`.geo` 的 `Macro` 定义是进程级永久状态，
-   `finalize` / `clear()` 清不掉它却会清掉 include-guard 变量 → 同一宏库二次解析必炸
-   "Redefinition of function"。每次解析进一次性命名的新 model，用完 `remove`。代价：`gmsh.option` 全局，
-   每个调用点显式设全自己依赖的选项（尤其 `Mesh.Algorithm3D`，HXT 回退后要复位）。
-4. **拒绝静默**：meta 未知键 raise；`.geo` 名字不合约定 raise；未被 junction 认领的 label 禁止静默接地
-   （v3 实案：静默接地把 25 MHz 中介耦合删成 0）；`assemble` 的 `keep` 拼错 raise；CSV / L_J 拒 NaN/Inf
-   （`not (isfinite(v) and v > 0)`——nan 能穿过 `<= 0`）；C 求逆前先查反对称残差 `‖C−Cᵀ‖/‖C‖ > 1e-6` 即 raise，
-   不靠对称化掩盖。
-5. **显式而非推断**：`assemble` 用显式 `keep` 列表，不做 junction/动力学节点推断；分块 `components` 与派生几何
-   的实际 metal net 不一致 raise（`build.py:218-222`）。
-6. **golden 不锚参考实现，只锚物理与闭式**：CPW golden 曾照抄 qiskit-metal 输出为 golden，把其已知错误锚成了需求，已翻案。
+## 7. 设计约定
 
-## 8. 与 v3 的差异
+**`import quantum_dsl` 不加载重型库。** gmsh、gdstk、shapely 等只在用到它们的函数内部 import。有一条测试在子进程里检查这一点。
 
-| | v3（`v3` 分支） | v4（`main`） |
+**长度单位只换算一次。** 软件内部和 GDS 文件一律用微米。微米到米的换算只发生在 Palace 配置的 `Model.L0 = 1e-6` 这一处。不要用缩放几何的办法来换单位，那样会重建全部几何，可能损坏它。
+
+**gmsh 会话在整个进程里只初始化一次，不关闭。** `.geo` 里用 `Macro` 定义的宏在 gmsh 进程里一经定义就无法清除。如果关闭会话再重开，或者调用 `clear()`，防止重复引入的标记变量会被清掉，而宏定义还在，第二次读同一个宏文件就会报重复定义的错。所以每次读几何都在同一个会话里新建一个模型，用完后只删除这个模型。由此带来一个要求：gmsh 的选项是全局的，每个用到 gmsh 的函数都要自己把所依赖的选项设好，不能假定别的函数留下了什么值。
+
+**输入有问题时抛出异常。** 包括 meta 文件里有不认识的键、面的名字不合格式、有导体没被任何比特或读出腔引用、`assemble` 的 `keep` 里名字拼错、结果里有 NaN 或无穷大。没被引用的导体如果当成接地处理，经过它的耦合会从结果里消失，所以也在此列。电容矩阵求逆之前检查它是否对称，不对称的程度超过 1e-6 时报错，不做对称化。
+
+**导体面的高度只写在层表里。** 几何步骤都在 z = 0 平面里画，`layers.<id>.z_um` 决定这一层在比特片表面还是载片表面。`_gmsh.place_faces` 负责移动，layout 在收尾时调用，手写 `.geo` 在 `build_mesh` 里调用。需要高度的地方一律用 `Meta.layer_z_um`。
+
+**不做推断。** `assemble` 要求调用方明确列出保留哪些导体。划分 block 时，meta 文件里列出的导体与几何里实际存在的导体不一致就报错。
+
+**测试的参考值来自物理和解析公式。** 不要把别的软件的输出当作参考值，那样会把那个软件的错误也固定成需求。
+
+## 8. 与旧版本（v3 分支）的区别
+
+| | v3 | 现在 |
 |---|---|---|
-| 平台 | Python 3.10 + qiskit_metal | Python ≥ 3.13，**无 qiskit_metal**（3.13 下装不上，平台即护栏） |
-| 几何前端 | `.metal.yaml` → QDesign 路径 + native `.geo` 双前端 + YAML 模板引擎（几何原语 DSL） | native `.geo`（+ `emit_geo`），以及 **版图编排**：模板 = 局部坐标 `.geo` + yaml 接口，实例化在 `*.layout.yaml`，与手写 `.geo` 同一 gmsh 模型混用 |
-| 金属表示 | 面 extrude 成 2 µm 板 → 从真空布尔减（挖空）→ ε-nudge / scale-ladder 对策 | **零厚度片 imprint**：无布尔减，共面构造性精确 |
-| 单位 | 网格缩放到米，`L0 = 1` | 网格 µm，`L0 = 1e-6` |
-| meta 词汇 | `simulation.gmsh.*` 嵌套 | 扁平 `quantum-dsl/meta/1` |
-| 浮动 transmon | 不支持（issue #20） | 支持（`islands: [a, b]`，完整求逆取 θθ 块） |
-| 电容拼装 | 推断 keep 节点 | 显式 `keep` |
-| CPW | qiskit-metal 逐行（Z0/λ_g 不含 Lk） | 自洽集（Z0/λ_g 由总 L′C′ 导出） |
-| 代码量 | ~9.8k 行测试 + 大量适配层 | ≈3 000 行 src（含 1 000 行版图编排器）+ 6 个测试文件 |
+| 运行环境 | Python 3.10，依赖 qiskit_metal | Python 3.13 及以上，不依赖 qiskit_metal |
+| 几何输入 | `.metal.yaml`、`.geo`，以及用 YAML 描述几何图形的 template | `.geo`，以及由「局部坐标的 `.geo` 加 yaml 接口」构成的 template 拼成的 layout 文件 |
+| 金属的表示 | 2 微米厚的板，从真空里挖去 | 没有厚度的面，imprint 在衬底与真空的交界面上 |
+| 网格的长度单位 | 米 | 微米，由 `Model.L0` 换算 |
+| meta 文件 | 多层嵌套的键 | 扁平的键，格式标识 `quantum-dsl/meta/1` |
+| floating transmon | 不支持 | 支持 |
+| 合并划分 block 电容矩阵 | 自动推断保留哪些导体 | 调用方明确列出 |
+| 共面波导公式 | 特征阻抗和波长不含动态电感 | 由总电感算出，各量自洽 |

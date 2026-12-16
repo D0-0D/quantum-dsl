@@ -8,7 +8,7 @@
 >
 > 每个数字都能在仓库或论文原文里找到出处。数值出处：论文 PRX 版 Table I、Appendix B Fig. 7 图注、Appendix Q Table VI、Fig. 1(c)；
 > 本仓 `examples/sung_2021_xmon*`、`tools/micrograph_to_geo.py`；原始 Palace CSV / results / manifest / Elmer 输入在
-> `.claude/xmon-evidence/`（`INDEX.md` 逐文件结论）；替代几何的账在 `docs/physics.md` §12 与 `v4-dev:.claude/n15-evidence/`。
+> `.agents/xmon-evidence/`（`INDEX.md` 逐文件结论）；替代几何的账在 `docs/physics.md` §12 与 `v4-dev:.claude/n15-evidence/`。
 
 ---
 
@@ -161,7 +161,7 @@ B（阈值），其次 A（比例，不可验证）。**参数化压缩的代价
 **产品路径与手工路径。** 参数化版契约级是一次完整的 `build(solve=True)`：本机划网格 → `PALACE_BIN` 垫片把 config + mesh 送到 96 核 /
 384 G 远端机（gpu4，np = 32）→ 拉回 postpro → 约化，共 46 min，`manifest.yaml` 记录输入 sha256 可复核。描摹版契约级则是为省 33 分钟
 重划、从现成 `.msh` 重建 Mesh 对象、直接调 `palace_remote.sh`、手工 `parse_capacitance` + `solve_circuit_model` 得到的（峰值内存 168 G）；
-两条路径的中间件相同，只是没有 manifest。原件都在 `.claude/xmon-evidence/`。
+两条路径的中间件相同，只是没有 manifest。原件都在 `.agents/xmon-evidence/`。
 
 **这个例子没有测试断言**：它是预测，不是判据；结果写在两份 meta 头注。sung 契约的断言对的是替代几何（§8）。
 
@@ -209,7 +209,7 @@ order 1→2 对角 −4.1%、非对角 −6.7%）和替代几何（−5.1～−5
 整个 3×3 Maxwell 矩阵相对差 **1.9×10⁻⁷**（互容对到 7 位有效数字；对角的表观差纯是 Maxwell 约定 vs Elmer 的 SPICE 约定——Palace 对角 =
 自容 + Σ互容，Elmer 对角 = 仅对地，换算后相同）。同网格隔离出的是纯"求解器对求解器"，**这钉死了一件事：真版图上 coupler 的低电容不是
 Palace 或网格的 bug**——换一个完全独立的求解器在同一几何上得同一个数，剩下的差只能是几何。它也顺带验证了 backlog #25"Elmer 作第二
-后端"的路径：本仓的 gmsh 网格可以直接喂 Elmer。sif 与 cap.dat 在 `.claude/xmon-evidence/`。
+后端"的路径：本仓的 gmsh 网格可以直接喂 Elmer。sif 与 cap.dat 在 `.agents/xmon-evidence/`。
 
 （v3 时期也有一条 Elmer 对照，但那是在 qiskit-metal 里按替代几何的尺寸重画、用第三方渲染器划网格、跨网格的比较，见 §8。）
 
@@ -278,7 +278,7 @@ Palace 或网格的 bug**——换一个完全独立的求解器在同一几何�
 - 磁通工作点上的频率与 g——模型没有磁通轴；
 - 5 µm 地条对 β 的敏感性、比例标定的绝对精度。
 
-**下一步**（都在 `.claude/plan.md`）：网格收敛扫（#26）；把论文期望值做成 meta 的 `targets:` 块（#23），偏差由 `build` 报出来；
+**下一步**（都在 `.agents/plan.md`）：网格收敛扫（#26）；把论文期望值做成 meta 的 `targets:` 块（#23），偏差由 `build` 报出来；
 Elmer 作第二后端（#25，路径已验证）；描摹器亚像素边缘拟合与自适应阈值；参数化版补 L 形读出槽与走线；5 µm 地条的 FEM 敏感性；
 替代几何两处措辞订正。
 
@@ -293,8 +293,8 @@ Elmer 作第二后端（#25，路径已验证）；描摹器亚像素边缘拟�
 | 照片 → `.geo` 生成器（阈值 / 擦除 / 结常量、审计图） | `tools/micrograph_to_geo.py`；GDS → PNG：`tools/gds_png.py` |
 | qlib 宏：`PAD` / `POLY` / `XMON` / `CPW` / `JUNCTION` / `GROUND_CUTOUT`（含 `Call` 独占一行的解析器坑） | `examples/qlib.geo` |
 | 测量审计图、参数化版 GDS 渲染 | `docs/report/Aug27/img/sung_2021_xmon_measurement.png`、`img/sung_2021_xmon_gds.png` |
-| 原始 CSV / results / manifest / Elmer sif+dat / 阈值敏感档（7 组） | `.claude/xmon-evidence/`（`INDEX.md`） |
-| 真版图例子的会话记录（测量、Elmer 交叉、参数化、产品路径 build） | `.claude/session/2608261955.md` |
+| 原始 CSV / results / manifest / Elmer sif+dat / 阈值敏感档（7 组） | `.agents/xmon-evidence/`（`INDEX.md`） |
+| 真版图例子的会话记录（测量、Elmer 交叉、参数化、产品路径 build） | `.agents/session/2608261955.md` |
 | 替代几何：论文报告值、可断言 / 排除项、v3 调参实录、契约断言 | `examples/sung_2021_device.{geo,meta.yaml}` 头注、`tests/test_live.py::test_sung_2021_against_paper`、`docs/physics.md` §12、`v4-dev:.claude/n15-evidence/` |
 | v3 Elmer 旁路全过程 | `v3` 分支 `.claude/session/2607280204.md` §3、§5b、§7 |
 | 物理口径：网格与阶、逆电容 LOM、Palace 运行面、精度参照系 | `docs/physics.md` §6、§8、§14 |

@@ -1,0 +1,116 @@
+<svg viewBox="0 0 760 242" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:RTimes,RSong,'Noto Serif CJK SC','Songti SC',SimSun,serif">
+<rect width="760" height="242" fill="#fff"/>
+<defs>
+<marker id="dB" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#1f3f7a"/></marker>
+<marker id="dBs" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M9,1 L0,5 L9,9 z" fill="#1f3f7a"/></marker>
+<marker id="dR" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#b83a2d"/></marker>
+<marker id="dRs" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M9,1 L0,5 L9,9 z" fill="#b83a2d"/></marker>
+<marker id="dK" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#333"/></marker>
+<marker id="dG" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#7a5195"/></marker>
+</defs>
+
+<!-- ==================== (a) 集总等效读出电路 ==================== -->
+<text x="195" y="21" font-size="11.2" font-family="RTimes,RHei,'Noto Sans CJK SC',sans-serif" fill="#111" text-anchor="middle">（a）色散读出集总等效电路</text>
+
+<line x1="34" y1="46" x2="356" y2="46" stroke="#1f3f7a" stroke-width="2.2" marker-end="url(#dB)"/>
+<text x="40" y="38" font-size="10" fill="#1f3f7a">读出输入</text>
+<text x="348" y="38" font-size="10" fill="#1f3f7a" text-anchor="end">透射输出 <tspan font-style="italic">S</tspan><tspan font-size="7.5" dy="2">21</tspan></text>
+<text x="348" y="61" font-size="9.8" fill="#444" text-anchor="end">馈线（<tspan font-style="italic">Z</tspan><tspan font-size="7.5" dy="2">0</tspan><tspan dy="-2">）</tspan></text>
+
+<circle cx="150" cy="46" r="2.8" fill="#1f3f7a"/>
+<line x1="150" y1="46" x2="150" y2="75" stroke="#111" stroke-width="1.3"/>
+<line x1="138" y1="75" x2="162" y2="75" stroke="#111" stroke-width="1.6"/>
+<line x1="138" y1="82" x2="162" y2="82" stroke="#111" stroke-width="1.6"/>
+<line x1="150" y1="82" x2="150" y2="118" stroke="#111" stroke-width="1.3"/>
+<text x="131" y="82" font-size="10.2" fill="#111" text-anchor="end"><tspan font-style="italic">C</tspan><tspan font-size="7.8" dy="2">κ</tspan><tspan dy="-2">（</tspan><tspan font-style="italic">κ</tspan>）</text>
+
+<circle cx="150" cy="118" r="2.8" fill="#111"/>
+<line x1="122" y1="118" x2="212" y2="118" stroke="#111" stroke-width="1.3"/>
+<line x1="122" y1="118" x2="122" y2="130" stroke="#111" stroke-width="1.3"/>
+<path d="M122,130 A6,6 0 0 1 122,142 A6,6 0 0 1 122,154 A6,6 0 0 1 122,166 A6,6 0 0 1 122,178" fill="none" stroke="#111" stroke-width="1.35"/>
+<line x1="122" y1="178" x2="122" y2="190" stroke="#111" stroke-width="1.3"/>
+<text x="112" y="158" font-size="10.2" fill="#111" text-anchor="end"><tspan font-style="italic">L</tspan><tspan font-size="7.8" dy="2">r</tspan></text>
+
+<line x1="178" y1="118" x2="178" y2="151" stroke="#111" stroke-width="1.3"/>
+<line x1="167" y1="151" x2="189" y2="151" stroke="#111" stroke-width="1.6"/>
+<line x1="167" y1="158" x2="189" y2="158" stroke="#111" stroke-width="1.6"/>
+<line x1="178" y1="158" x2="178" y2="190" stroke="#111" stroke-width="1.3"/>
+<text x="193" y="158" font-size="10.2" fill="#111"><tspan font-style="italic">C</tspan><tspan font-size="7.8" dy="2">r</tspan></text>
+
+<line x1="122" y1="190" x2="178" y2="190" stroke="#111" stroke-width="1.3"/>
+<line x1="150" y1="190" x2="150" y2="199" stroke="#111" stroke-width="1.3"/>
+<line x1="139" y1="199" x2="161" y2="199" stroke="#111" stroke-width="1.4"/>
+<line x1="143" y1="203" x2="157" y2="203" stroke="#111" stroke-width="1.2"/>
+<line x1="147" y1="207" x2="153" y2="207" stroke="#111" stroke-width="1.0"/>
+<text x="150" y="224" font-size="10" fill="#222" text-anchor="middle">读出腔（<tspan font-style="italic">f</tspan><tspan font-size="7.5" dy="2">r</tspan><tspan dy="-2">）</tspan></text>
+
+<line x1="212" y1="106" x2="212" y2="130" stroke="#111" stroke-width="1.6"/>
+<line x1="219" y1="106" x2="219" y2="130" stroke="#111" stroke-width="1.6"/>
+<line x1="219" y1="118" x2="296" y2="118" stroke="#111" stroke-width="1.3"/>
+<text x="215.5" y="100" font-size="10.2" fill="#111" text-anchor="middle"><tspan font-style="italic">C</tspan><tspan font-size="7.8" dy="2">g</tspan><tspan dy="-2">（</tspan><tspan font-style="italic">g</tspan>）</text>
+
+<circle cx="296" cy="118" r="2.8" fill="#111"/>
+<line x1="268" y1="118" x2="324" y2="118" stroke="#111" stroke-width="1.3"/>
+<line x1="268" y1="118" x2="268" y2="145" stroke="#111" stroke-width="1.3"/>
+<rect x="259" y="145" width="18" height="18" fill="#fff" stroke="#111" stroke-width="1.3"/>
+<line x1="259" y1="145" x2="277" y2="163" stroke="#b83a2d" stroke-width="1.3"/>
+<line x1="277" y1="145" x2="259" y2="163" stroke="#b83a2d" stroke-width="1.3"/>
+<line x1="268" y1="163" x2="268" y2="190" stroke="#111" stroke-width="1.3"/>
+<text x="254" y="158" font-size="10.2" fill="#111" text-anchor="end"><tspan font-style="italic">E</tspan><tspan font-size="7.8" dy="2">J</tspan></text>
+
+<line x1="324" y1="118" x2="324" y2="151" stroke="#111" stroke-width="1.3"/>
+<line x1="313" y1="151" x2="335" y2="151" stroke="#111" stroke-width="1.6"/>
+<line x1="313" y1="158" x2="335" y2="158" stroke="#111" stroke-width="1.6"/>
+<line x1="324" y1="158" x2="324" y2="190" stroke="#111" stroke-width="1.3"/>
+<text x="339" y="158" font-size="10.2" fill="#111"><tspan font-style="italic">C</tspan><tspan font-size="7.8" dy="2">Σ</tspan></text>
+
+<line x1="268" y1="190" x2="324" y2="190" stroke="#111" stroke-width="1.3"/>
+<line x1="296" y1="190" x2="296" y2="199" stroke="#111" stroke-width="1.3"/>
+<line x1="285" y1="199" x2="307" y2="199" stroke="#111" stroke-width="1.4"/>
+<line x1="289" y1="203" x2="303" y2="203" stroke="#111" stroke-width="1.2"/>
+<line x1="293" y1="207" x2="299" y2="207" stroke="#111" stroke-width="1.0"/>
+<text x="296" y="224" font-size="10" fill="#222" text-anchor="middle">比特（<tspan font-style="italic">f</tspan><tspan font-size="7.5" dy="2">01</tspan><tspan dy="-2">，</tspan><tspan font-style="italic">α</tspan>）</text>
+
+<path d="M294,110 Q232,74 162,62" fill="none" stroke="#7a5195" stroke-width="1.15" stroke-dasharray="3.5 2.5" marker-end="url(#dG)"/>
+<text x="234" y="68" font-size="9.5" fill="#7a5195" text-anchor="middle">Purcell 衰减 <tspan font-style="italic">Γ</tspan><tspan font-size="7.2" dy="2">P</tspan></text>
+
+<!-- ==================== (b) 两态透射谱 |S_21(f)| (f_01 < f_r 情形: χ_0 > χ_1 > 0) ==================== -->
+<text x="584" y="21" font-size="11.2" font-family="RTimes,RHei,'Noto Sans CJK SC',sans-serif" fill="#111" text-anchor="middle">（b）馈线透射谱（<tspan font-style="italic">f</tspan><tspan font-size="8" dy="2">01</tspan><tspan dy="-2"> &lt; </tspan><tspan font-style="italic">f</tspan><tspan font-size="8" dy="2">r</tspan><tspan dy="-2">）</tspan></text>
+
+<line x1="432" y1="198" x2="738" y2="198" stroke="#222" stroke-width="1.2" marker-end="url(#dK)"/>
+<line x1="432" y1="198" x2="432" y2="40" stroke="#222" stroke-width="1.2" marker-end="url(#dK)"/>
+<text x="424" y="54" font-size="10.2" fill="#111" text-anchor="end">|<tspan font-style="italic">S</tspan><tspan font-size="7.5" dy="2">21</tspan><tspan dy="-2">|</tspan></text>
+<text x="425" y="68" font-size="9.5" fill="#444" text-anchor="end">1</text>
+<line x1="429" y1="64" x2="435" y2="64" stroke="#222" stroke-width="1"/>
+<text x="736" y="216" font-size="10" fill="#111" text-anchor="end">频率 <tspan font-style="italic">f</tspan></text>
+
+<!-- 未耦合负载腔频 f_r 垂线 (x = 476, 位于两谷左侧) -->
+<line x1="476" y1="54" x2="476" y2="198" stroke="#8e9aad" stroke-width="1.0" stroke-dasharray="3.5 2.5"/>
+<text x="476" y="214" font-size="10" fill="#555" text-anchor="middle"><tspan font-style="italic">f</tspan><tspan font-size="7.5" dy="2">r</tspan></text>
+
+<!-- |1⟩ 虚线曲线 (f_r + χ_1 = 554, 在低频侧) -->
+<path d="M440.0,66.2 L442.0,66.3 L444.0,66.4 L446.0,66.4 L448.0,66.5 L450.0,66.6 L452.0,66.7 L454.0,66.8 L456.0,67.0 L458.0,67.1 L460.0,67.2 L462.0,67.3 L464.0,67.5 L466.0,67.6 L468.0,67.8 L470.0,68.0 L472.0,68.2 L474.0,68.4 L476.0,68.6 L478.0,68.8 L480.0,69.1 L482.0,69.4 L484.0,69.7 L486.0,70.0 L488.0,70.3 L490.0,70.7 L492.0,71.1 L494.0,71.6 L496.0,72.1 L498.0,72.6 L500.0,73.2 L502.0,73.9 L504.0,74.6 L506.0,75.4 L508.0,76.3 L510.0,77.3 L512.0,78.4 L514.0,79.7 L516.0,81.2 L518.0,82.8 L520.0,84.7 L522.0,86.8 L524.0,89.2 L526.0,92.1 L528.0,95.3 L530.0,99.1 L532.0,103.4 L534.0,108.5 L536.0,114.3 L538.0,121.0 L540.0,128.6 L542.0,137.0 L544.0,146.0 L546.0,155.2 L548.0,163.9 L550.0,171.3 L552.0,176.2 L554.0,178.0 L556.0,176.2 L558.0,171.3 L560.0,163.9 L562.0,155.2 L564.0,146.0 L566.0,137.0 L568.0,128.6 L570.0,121.0 L572.0,114.3 L574.0,108.5 L576.0,103.4 L578.0,99.1 L580.0,95.3 L582.0,92.1 L584.0,89.2 L586.0,86.8 L588.0,84.7 L590.0,82.8 L592.0,81.2 L594.0,79.7 L596.0,78.4 L598.0,77.3 L600.0,76.3 L602.0,75.4 L604.0,74.6 L606.0,73.9 L608.0,73.2 L610.0,72.6 L612.0,72.1 L614.0,71.6 L616.0,71.1 L618.0,70.7 L620.0,70.3 L622.0,70.0 L624.0,69.7 L626.0,69.4 L628.0,69.1 L630.0,68.8 L632.0,68.6 L634.0,68.4 L636.0,68.2 L638.0,68.0 L640.0,67.8 L642.0,67.6 L644.0,67.5 L646.0,67.3 L648.0,67.2 L650.0,67.1 L652.0,67.0 L654.0,66.8 L656.0,66.7 L658.0,66.6 L660.0,66.5 L662.0,66.4 L664.0,66.4 L666.0,66.3 L668.0,66.2 L670.0,66.1 L672.0,66.1 L674.0,66.0 L676.0,65.9 L678.0,65.9 L680.0,65.8 L682.0,65.8 L684.0,65.7 L686.0,65.7 L688.0,65.6 L690.0,65.6 L692.0,65.5 L694.0,65.5 L696.0,65.4 L698.0,65.4 L700.0,65.4 L702.0,65.3 L704.0,65.3 L706.0,65.2 L708.0,65.2 L710.0,65.2 L712.0,65.2 L714.0,65.1 L716.0,65.1 L718.0,65.1 L720.0,65.0 L722.0,65.0 L724.0,65.0 L726.0,65.0 L728.0,65.0" fill="none" stroke="#b83a2d" stroke-width="2.0" stroke-dasharray="5.5 3" stroke-linejoin="round"/>
+
+<!-- |0⟩ 实线曲线 (f_r + χ_0 = 646, 在高频侧) -->
+<path d="M440.0,64.7 L442.0,64.7 L444.0,64.7 L446.0,64.7 L448.0,64.7 L450.0,64.8 L452.0,64.8 L454.0,64.8 L456.0,64.8 L458.0,64.8 L460.0,64.8 L462.0,64.9 L464.0,64.9 L466.0,64.9 L468.0,64.9 L470.0,64.9 L472.0,65.0 L474.0,65.0 L476.0,65.0 L478.0,65.0 L480.0,65.0 L482.0,65.1 L484.0,65.1 L486.0,65.1 L488.0,65.2 L490.0,65.2 L492.0,65.2 L494.0,65.2 L496.0,65.3 L498.0,65.3 L500.0,65.4 L502.0,65.4 L504.0,65.4 L506.0,65.5 L508.0,65.5 L510.0,65.6 L512.0,65.6 L514.0,65.7 L516.0,65.7 L518.0,65.8 L520.0,65.8 L522.0,65.9 L524.0,65.9 L526.0,66.0 L528.0,66.1 L530.0,66.1 L532.0,66.2 L534.0,66.3 L536.0,66.4 L538.0,66.4 L540.0,66.5 L542.0,66.6 L544.0,66.7 L546.0,66.8 L548.0,67.0 L550.0,67.1 L552.0,67.2 L554.0,67.3 L556.0,67.5 L558.0,67.6 L560.0,67.8 L562.0,68.0 L564.0,68.2 L566.0,68.4 L568.0,68.6 L570.0,68.8 L572.0,69.1 L574.0,69.4 L576.0,69.7 L578.0,70.0 L580.0,70.3 L582.0,70.7 L584.0,71.1 L586.0,71.6 L588.0,72.1 L590.0,72.6 L592.0,73.2 L594.0,73.9 L596.0,74.6 L598.0,75.4 L600.0,76.3 L602.0,77.3 L604.0,78.4 L606.0,79.7 L608.0,81.2 L610.0,82.8 L612.0,84.7 L614.0,86.8 L616.0,89.2 L618.0,92.1 L620.0,95.3 L622.0,99.1 L624.0,103.4 L626.0,108.5 L628.0,114.3 L630.0,121.0 L632.0,128.6 L634.0,137.0 L636.0,146.0 L638.0,155.2 L640.0,163.9 L642.0,171.3 L644.0,176.2 L646.0,178.0 L648.0,176.2 L650.0,171.3 L652.0,163.9 L654.0,155.2 L656.0,146.0 L658.0,137.0 L660.0,128.6 L662.0,121.0 L664.0,114.3 L666.0,108.5 L668.0,103.4 L670.0,99.1 L672.0,95.3 L674.0,92.1 L676.0,89.2 L678.0,86.8 L680.0,84.7 L682.0,82.8 L684.0,81.2 L686.0,79.7 L688.0,78.4 L690.0,77.3 L692.0,76.3 L694.0,75.4 L696.0,74.6 L698.0,73.9 L700.0,73.2 L702.0,72.6 L704.0,72.1 L706.0,71.6 L708.0,71.1 L710.0,70.7 L712.0,70.3 L714.0,70.0 L716.0,69.7 L718.0,69.4 L720.0,69.1 L722.0,68.8 L724.0,68.6 L726.0,68.4 L728.0,68.2" fill="none" stroke="#1f3f7a" stroke-width="2.1" stroke-linejoin="round"/>
+
+<!-- 两谷中心垂线与 2|χ| 标注 -->
+<line x1="554" y1="178" x2="554" y2="198" stroke="#b83a2d" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+<line x1="646" y1="178" x2="646" y2="198" stroke="#1f3f7a" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+<text x="554" y="214" font-size="9.8" fill="#b83a2d" text-anchor="middle"><tspan font-style="italic">f</tspan><tspan font-size="7.5" dy="2">r</tspan><tspan dy="-2"> + </tspan><tspan font-style="italic">χ</tspan><tspan font-size="7.5" dy="2">1</tspan></text>
+<text x="646" y="214" font-size="9.8" fill="#1f3f7a" text-anchor="middle"><tspan font-style="italic">f</tspan><tspan font-size="7.5" dy="2">r</tspan><tspan dy="-2"> + </tspan><tspan font-style="italic">χ</tspan><tspan font-size="7.5" dy="2">0</tspan></text>
+
+<!-- 2|χ| 双箭头 -->
+<line x1="556" y1="186" x2="644" y2="186" stroke="#333" stroke-width="1.05" marker-start="url(#dRs)" marker-end="url(#dB)"/>
+<rect x="580" y="168" width="40" height="14" fill="#fff"/>
+<text x="600" y="179" font-size="10.2" fill="#111" text-anchor="middle">2|<tspan font-style="italic">χ</tspan>|</text>
+
+<!-- 半高线宽 κ/2π 标注（在 |0⟩ 谷 y=121 处，x = 630..662，向右引出到空白区） -->
+<line x1="630" y1="121" x2="662" y2="121" stroke="#1f3f7a" stroke-width="1.05" marker-start="url(#dBs)" marker-end="url(#dB)"/>
+<line x1="664" y1="121" x2="690" y2="121" stroke="#1f3f7a" stroke-width="0.8" stroke-dasharray="2 2"/>
+<text x="693" y="124" font-size="9.8" fill="#1f3f7a"><tspan font-style="italic">κ</tspan> / 2π</text>
+
+<!-- |1⟩ 与 |0⟩ 曲线标签（放在谷外侧净空区） -->
+<text x="524" y="103" font-size="10.2" fill="#b83a2d" text-anchor="end">比特 |1⟩</text>
+<text x="676" y="96" font-size="10.2" fill="#1f3f7a">比特 |0⟩</text>
+</svg>

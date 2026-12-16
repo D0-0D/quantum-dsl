@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""``*.meta.yaml`` sidecar 加载 (契约「meta 加载」; 词汇见 SPEC「Layer-1 词汇」)。
+"""``*.meta.yaml`` sidecar 加载 (契约「meta 加载」; 键名见 docs/SPEC.md §3)。
 
-扁平词汇, schema ``quantum-dsl/meta/1``。未知顶层键一律 raise (typo 不静默)。
+扁平词汇, schema ``quantum-dsl/meta/1``。未知顶层键报错。
 ``circuit_model.qubits`` 里的结参数在加载时就解析成数:
 ``L_J`` → 亨利 (SI); ``E_J``/``E_J1``/``E_J2`` 按论文惯例写成频率 (如
 ``12.2GHz``) → 解析成 **Hz (E_J/h)**, 换算焦耳 (×h) 是 build 接线时的事。
@@ -37,7 +37,7 @@ _CM_KEYS = frozenset({"qubits", "resonators", "ports", "floating"})
 _TUNE_KEYS = frozenset({"knobs", "max_iter", "damping"})
 _KNOB_KEYS = frozenset({"param", "target", "law", "bounds"})
 JUNCTION_KNOBS = ("E_J", "L_J")      # 结旋钮: 在缓存的 C 矩阵上闭式求根, 不跑 FEM
-_LAYER_KEYS = frozenset({"kind", "gds"})
+_LAYER_KEYS = frozenset({"kind", "gds", "z_um"})
 _LAYER_KINDS = frozenset({"conductor", "junction", "drawing"})
 # 可核对的量 = results.yaml hamiltonian 段里的数值字段 (单位在字段名后缀里)
 _QUBIT_FIELDS = frozenset(f.name for f in fields(QubitResult)) - {"name", "islands"}
@@ -48,12 +48,12 @@ _READOUT_FIELDS = frozenset(f.name for f in fields(ReadoutResult)) - {"qubit", "
 
 @dataclass(frozen=True)
 class Meta:
-    """已加载的 sidecar。字典字段原样透传 (键即 SPEC 词汇)。"""
+    """已加载的 sidecar。字典字段原样透传 (键名见 docs/SPEC.md §3)。"""
 
     path: Path
     geo_path: Path | None                       # 手写 .geo (与 layout_path 二选一)
     layout_path: Path | None = None             # 版图 *.layout.yaml
-    layers: dict = field(default_factory=dict)  # 芯片层表 {id: {kind, gds: [layer, datatype]}}
+    layers: dict = field(default_factory=dict)  # 芯片层表 {id: {kind, gds: [layer, datatype], z_um}}
     materials: dict = field(default_factory=dict)
     airbox: dict = field(default_factory=dict)
     mesh: dict = field(default_factory=dict)
@@ -65,6 +65,10 @@ class Meta:
     targets: dict = field(default_factory=dict)  # {source, checks: [{qubit|pair|resonator|readout, field, expected, tol}]}
     tune: dict = field(default_factory=dict)     # {knobs: [{param, step, path, target, check, law, bounds}], max_iter, damping}
     gates: list = field(default_factory=list)    # [{name, kind, t_gate_ns, levels, qubit │ control + target [, ramp_ns][, max_error]}]
+
+    def layer_z_um(self, layer) -> float:
+        """芯片层的高度 (µm): 0 = 比特片表面, ``materials.carrier.gap_um`` = 载片表面。"""
+        return self.layers[layer].get("z_um", 0.0)
 
 
 def _targets(tbl, path) -> dict:
@@ -274,9 +278,13 @@ def _circuit_model(tbl, path) -> dict:
     return cm
 
 
-def _layers(tbl, path) -> dict:
-    """``layers: {a: {kind: conductor, gds: [1, 0]}, …}`` 校验 + 归一 (gds → (layer, datatype))。
-    kind: conductor (进静电网格, z = 0) / junction (集总, 进 GDS 不进网格) / drawing (只进 GDS)。"""
+def _layers(tbl, materials, path) -> dict:
+    """``layers: {a: {kind: conductor, gds: [1, 0], z_um: 10}, …}`` 校验 + 归一 (gds → (layer, datatype))。
+    kind: conductor (进静电网格) / junction (集总, 进 GDS 不进网格) / drawing (只进 GDS)。
+    z_um: 层所在的高度, 省略为 0。金属只能长在芯片表面上, 所以取值是 0 (比特片) 或
+    ``materials.carrier.gap_um`` (载片朝向比特片的一面)。"""
+    carrier = materials.get("carrier") if isinstance(materials, dict) else None
+    gap = carrier.get("gap_um") if isinstance(carrier, dict) else None
     if not isinstance(tbl, dict):
         raise QuantumDslError(f"load_meta: {path}: 'layers' must be a mapping")
     out = {}
@@ -286,8 +294,7 @@ def _layers(tbl, path) -> dict:
             raise QuantumDslError(f"{where} must be a mapping with kind:")
         unknown = sorted(set(spec) - _LAYER_KEYS)
         if unknown:
-            raise QuantumDslError(f"{where}: unknown key(s) {unknown} (known: {sorted(_LAYER_KEYS)}); "
-                                  f"z != 0 conductor planes are not supported yet")
+            raise QuantumDslError(f"{where}: unknown key(s) {unknown} (known: {sorted(_LAYER_KEYS)})")
         if spec.get("kind") not in _LAYER_KINDS:
             raise QuantumDslError(f"{where}: kind {spec.get('kind')!r} not in {sorted(_LAYER_KINDS)}")
         entry = {"kind": spec["kind"]}
@@ -298,6 +305,13 @@ def _layers(tbl, path) -> dict:
             if not (isinstance(g, list) and 1 <= len(g) <= 2 and all(isinstance(v, int) for v in g)):
                 raise QuantumDslError(f"{where}: gds must be [layer, datatype] ints")
             entry["gds"] = (g[0], g[1] if len(g) == 2 else 0)
+        if "z_um" in spec:
+            z = spec["z_um"]
+            if isinstance(z, bool) or not isinstance(z, (int, float)) or z not in (0, gap):
+                raise QuantumDslError(
+                    f"{where}: z_um must be 0 (qubit chip) or materials.carrier.gap_um "
+                    f"({'no carrier given' if gap is None else gap}), got {z!r}")
+            entry["z_um"] = float(z)
         out[lid] = entry
     return out
 
@@ -328,7 +342,7 @@ def load_meta(path) -> Meta:
     src = geo if geo is not None else layout
     if not isinstance(src, str) or not src:
         raise QuantumDslError(f"load_meta: {path}: 'geo'/'layout' must name a file")
-    layers = _layers(doc.get("layers") or {}, path)
+    layers = _layers(doc.get("layers") or {}, doc.get("materials") or {}, path)
     if layout is not None and not layers:
         raise QuantumDslError(f"load_meta: {path}: 'layout' requires a 'layers' table")
 

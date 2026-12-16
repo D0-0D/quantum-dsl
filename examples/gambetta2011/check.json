@@ -1,0 +1,328 @@
+{
+  "archive": {
+    "sha256": "711fc27a90a51f5b066ab39814c5a38e7be6e0513c2f3e8d5daa309dee2a737a",
+    "parameters": {
+      "a": 0.9956316857675518,
+      "b": 0.9999851985209377,
+      "g": -0.45213355036569053,
+      "d0": 0.00586227344185348
+    },
+    "rows": [
+      {
+        "method": "Magnus4",
+        "steps": 175,
+        "error": 6.571377575563145e-13,
+        "leakage": 6.564478299758426e-13,
+        "direct_subtraction": 6.608047442568932e-13,
+        "isometry_defect": 7.727773194749925e-15,
+        "delta_U": 1.02231747038102e-08
+      },
+      {
+        "method": "midpoint",
+        "steps": 175,
+        "error": 2.652328091207853e-10,
+        "leakage": 2.001647265127811e-10,
+        "direct_subtraction": 2.652343900066967e-10,
+        "isometry_defect": 4.167775775955024e-15,
+        "delta_U": 1.725646008952933e-05
+      },
+      {
+        "method": "Magnus4",
+        "steps": 350,
+        "error": 6.571778721439519e-13,
+        "leakage": 6.563638336716643e-13,
+        "direct_subtraction": 6.611378111642807e-13,
+        "isometry_defect": 1.5904619339948234e-14,
+        "delta_U": 6.385606310385704e-10
+      },
+      {
+        "method": "midpoint",
+        "steps": 350,
+        "error": 1.7064855377183104e-11,
+        "leakage": 1.3018624512269769e-11,
+        "direct_subtraction": 1.708200247918512e-11,
+        "isometry_defect": 2.6954005519884226e-14,
+        "delta_U": 4.312676523303612e-06
+      },
+      {
+        "method": "Magnus4",
+        "steps": 700,
+        "error": 6.571861524050205e-13,
+        "leakage": 6.56364007762829e-13,
+        "direct_subtraction": 6.478151348687788e-13,
+        "isometry_defect": 1.627392047889998e-14,
+        "delta_U": 3.990387456592709e-11
+      },
+      {
+        "method": "midpoint",
+        "steps": 700,
+        "error": 1.653520884761711e-12,
+        "leakage": 1.4052302694298213e-12,
+        "direct_subtraction": 1.677880057115999e-12,
+        "isometry_defect": 4.47131666197901e-14,
+        "delta_U": 1.0780793180179053e-06
+      },
+      {
+        "method": "Magnus4",
+        "steps": 1400,
+        "error": 6.571866906325717e-13,
+        "leakage": 6.563640380015522e-13,
+        "direct_subtraction": 5.980771433655718e-13,
+        "isometry_defect": 9.158185275439765e-14,
+        "delta_U": 2.4945639366506205e-12
+      },
+      {
+        "method": "midpoint",
+        "steps": 1400,
+        "error": 7.122170774719912e-13,
+        "leakage": 6.972708871953135e-13,
+        "direct_subtraction": 6.851186284961841e-13,
+        "isometry_defect": 5.4575205875710715e-14,
+        "delta_U": 2.6951421634481364e-07
+      },
+      {
+        "method": "Magnus4",
+        "steps": 2800,
+        "error": 6.571867244629386e-13,
+        "leakage": 6.563640400027781e-13,
+        "direct_subtraction": 6.720179968056073e-13,
+        "isometry_defect": 5.369595573377476e-14,
+        "delta_U": 1.5722423026132858e-13
+      },
+      {
+        "method": "midpoint",
+        "steps": 2800,
+        "error": 6.588167045717782e-13,
+        "leakage": 6.574471206936391e-13,
+        "direct_subtraction": 6.382672168570025e-13,
+        "isometry_defect": 8.197763333934534e-14,
+        "delta_U": 6.737820391980686e-08
+      },
+      {
+        "method": "Magnus4",
+        "steps": 5600,
+        "error": 6.571867265613747e-13,
+        "leakage": 6.563640402526074e-13,
+        "direct_subtraction": 5.885292253537955e-13,
+        "isometry_defect": 1.7159437028578178e-13,
+        "delta_U": 6.225596454872517e-14
+      },
+      {
+        "method": "midpoint",
+        "steps": 5600,
+        "error": 6.568362571628928e-13,
+        "leakage": 6.560633448004097e-13,
+        "direct_subtraction": 8.01136934569513e-13,
+        "isometry_defect": 2.1681971333687445e-13,
+        "delta_U": 1.6844528246263376e-08
+      },
+      {
+        "method": "Magnus4",
+        "steps": 11200,
+        "error": 6.571867261526569e-13,
+        "leakage": 6.563640396319735e-13,
+        "direct_subtraction": 8.105738302788268e-13,
+        "isometry_defect": 2.4294758300881177e-13,
+        "delta_U": 8.65216427132105e-14
+      },
+      {
+        "method": "midpoint",
+        "steps": 11200,
+        "error": 6.570517365197333e-13,
+        "leakage": 6.562531497017294e-13,
+        "direct_subtraction": 7.233103005432895e-13,
+        "isometry_defect": 1.4824546111593072e-13,
+        "delta_U": 4.211134437958309e-09
+      }
+    ],
+    "dop853": {
+      "4": {
+        "error": 8.9532442860446e-13,
+        "leakage": 6.67887283849546e-13,
+        "direct_subtraction": 8.951728247552637e-13,
+        "isometry_defect": 1.8154472942345506e-15
+      },
+      "5": {
+        "error": 6.571867240276918e-13,
+        "leakage": 6.563640374824329e-13,
+        "direct_subtraction": 6.566969190657801e-13,
+        "isometry_defect": 1.8627839389616338e-15
+      },
+      "6": {
+        "error": 6.571533865694527e-13,
+        "leakage": 6.56343118091533e-13,
+        "direct_subtraction": 6.580291866953303e-13,
+        "isometry_defect": 1.372071421311305e-15
+      },
+      "8": {
+        "error": 6.571533693427437e-13,
+        "leakage": 6.563431039876148e-13,
+        "direct_subtraction": 6.566969190657801e-13,
+        "isometry_defect": 1.486372594899627e-15
+      }
+    }
+  },
+  "fit": {
+    "sha256": "54deaa77bae4b9b7cfc6928aeb4eea9957fbc9b4330c0f06a5f616d630ff8552",
+    "parameters": {
+      "a": 0.9956465534465154,
+      "b": 0.99990011147924,
+      "g": -0.45772655768118814,
+      "d0": 0.005166544784704176
+    },
+    "rows": [
+      {
+        "method": "Magnus4",
+        "steps": 175,
+        "error": 6.472510731699385e-13,
+        "leakage": 6.472451090583691e-13,
+        "direct_subtraction": 6.451505996096785e-13,
+        "isometry_defect": 5.680158981103699e-15,
+        "delta_U": 1.0225017554491679e-08
+      },
+      {
+        "method": "midpoint",
+        "steps": 175,
+        "error": 2.658251552170722e-10,
+        "leakage": 2.0069780894553658e-10,
+        "direct_subtraction": 2.658192554960692e-10,
+        "isometry_defect": 1.421815328279166e-14,
+        "delta_U": 1.7254281866355066e-05
+      },
+      {
+        "method": "Magnus4",
+        "steps": 350,
+        "error": 6.472599463751687e-13,
+        "leakage": 6.472599231706883e-13,
+        "direct_subtraction": 6.701306176637445e-13,
+        "isometry_defect": 4.171250538317111e-14,
+        "delta_U": 6.386755314848581e-10
+      },
+      {
+        "method": "midpoint",
+        "steps": 350,
+        "error": 1.7214225106312242e-11,
+        "leakage": 1.3143574157149523e-11,
+        "direct_subtraction": 1.720590336873329e-11,
+        "isometry_defect": 1.6884846929394113e-14,
+        "delta_U": 4.312131024381568e-06
+      },
+      {
+        "method": "Magnus4",
+        "steps": 700,
+        "error": 6.472663165439901e-13,
+        "leakage": 6.472663164585025e-13,
+        "direct_subtraction": 6.511458039426543e-13,
+        "isometry_defect": 1.499546348675432e-14,
+        "delta_U": 3.991102502289002e-11
+      },
+      {
+        "method": "midpoint",
+        "steps": 700,
+        "error": 1.683969814996502e-12,
+        "leakage": 1.42955179447743e-12,
+        "direct_subtraction": 1.730171561575844e-12,
+        "isometry_defect": 6.63718780897416e-14,
+        "delta_U": 1.0779428838446425e-06
+      },
+      {
+        "method": "Magnus4",
+        "steps": 1400,
+        "error": 6.472667360848176e-13,
+        "leakage": 6.472667360838874e-13,
+        "direct_subtraction": 6.870060076380469e-13,
+        "isometry_defect": 6.446337438884755e-14,
+        "delta_U": 2.494281903978013e-12
+      },
+      {
+        "method": "midpoint",
+        "steps": 1400,
+        "error": 7.124235128307712e-13,
+        "leakage": 6.965225142759889e-13,
+        "direct_subtraction": 7.299716386910404e-13,
+        "isometry_defect": 4.4785150421153646e-14,
+        "delta_U": 2.6948010515142616e-07
+      },
+      {
+        "method": "Magnus4",
+        "steps": 2800,
+        "error": 6.472667624155375e-13,
+        "leakage": 6.472667624145721e-13,
+        "direct_subtraction": 6.511458039426543e-13,
+        "isometry_defect": 2.2754878415653382e-14,
+        "delta_U": 1.564410790652066e-13
+      },
+      {
+        "method": "midpoint",
+        "steps": 2800,
+        "error": 6.514304779082559e-13,
+        "leakage": 6.504367084018088e-13,
+        "direct_subtraction": 6.924461004587101e-13,
+        "isometry_defect": 6.315920046707293e-14,
+        "delta_U": 6.736967647978792e-08
+      },
+      {
+        "method": "Magnus4",
+        "steps": 5600,
+        "error": 6.472667640750215e-13,
+        "leakage": 6.472667640740426e-13,
+        "direct_subtraction": 6.789013795582832e-13,
+        "isometry_defect": 1.1243455820696854e-13,
+        "delta_U": 4.1298397029842e-14
+      },
+      {
+        "method": "midpoint",
+        "steps": 5600,
+        "error": 6.475498615589291e-13,
+        "leakage": 6.474877618873758e-13,
+        "direct_subtraction": 6.9155792203901e-13,
+        "isometry_defect": 1.0776627744317073e-13,
+        "delta_U": 1.6842396979419912e-08
+      },
+      {
+        "method": "Magnus4",
+        "steps": 11200,
+        "error": 6.472667640071037e-13,
+        "leakage": 6.472667640061141e-13,
+        "direct_subtraction": 7.12652159506888e-13,
+        "isometry_defect": 1.5704823417261665e-13,
+        "delta_U": 5.5857322698049753e-14
+      },
+      {
+        "method": "midpoint",
+        "steps": 11200,
+        "error": 6.472901741592843e-13,
+        "leakage": 6.472862956669441e-13,
+        "direct_subtraction": 7.815970093361102e-13,
+        "isometry_defect": 2.108156692928315e-13,
+        "delta_U": 4.210596961545376e-09
+      }
+    ],
+    "dop853": {
+      "4": {
+        "error": 8.528252529586456e-13,
+        "leakage": 6.503016869886886e-13,
+        "direct_subtraction": 8.523182160047327e-13,
+        "isometry_defect": 1.243778531985826e-15
+      },
+      "5": {
+        "error": 6.472667615077335e-13,
+        "leakage": 6.472667615067453e-13,
+        "direct_subtraction": 6.471490010540037e-13,
+        "isometry_defect": 1.5228230570399156e-15
+      },
+      "6": {
+        "error": 6.472675103128676e-13,
+        "leakage": 6.472674554445984e-13,
+        "direct_subtraction": 6.470379787515412e-13,
+        "isometry_defect": 9.940590704090932e-16
+      },
+      "8": {
+        "error": 6.472675102836109e-13,
+        "leakage": 6.472674553873684e-13,
+        "direct_subtraction": 6.467049118441537e-13,
+        "isometry_defect": 1.1679976827216388e-15
+      }
+    }
+  }
+}

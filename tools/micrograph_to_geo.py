@@ -22,7 +22,7 @@ Extra deps beyond the package: ``pip install scipy scikit-image pillow`` (+ ``py
     python tools/micrograph_to_geo.py fig1_device_layout.pdf examples/sung_2021_xmon_traced.geo [measurement.png]
 
 The optional PNG is the measurement audit figure (overlay + dimensions, polygon-vs-mask XOR map,
-threshold sensitivity, reconstructed layout) — docs/report/img/sung_2021_xmon_measurement.png.
+threshold sensitivity, reconstructed layout) — docs/report/Aug27/img/sung_2021_xmon_measurement.png.
 """
 from __future__ import annotations
 
@@ -285,7 +285,7 @@ def emit_geo(islands, holes, size, out: Path):
 
 
 # ----------------------------------------------------------------------------------------------
-# Measurement figure — the visual audit of the vectorisation (docs/report/img/…measurement.png)
+# Measurement figure — the visual audit of the vectorisation (docs/report/Aug27/img/…measurement.png)
 # ----------------------------------------------------------------------------------------------
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 COL = {"QB1": (0, 90, 255), "CPLR": (255, 0, 0), "QB2": (0, 170, 0), "gap": (255, 200, 0), "jj": (255, 0, 255)}

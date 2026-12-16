@@ -6,7 +6,7 @@
   测试输入, 所以永远与代码同步;
 * ``tests/fixtures/`` —— 只放 Palace 0.16 的 verbatim 输出样本 (不是例子)。
 
-golden 的三种来源, 都与实现无关 (出处见各测试 docstring, 索引见 SPEC.md):
+golden 的三种来源, 都与实现无关 (出处见各测试 docstring, 索引见 docs/SPEC.md):
 * 闭式可手验 (Schur 3×3、SQUID flux 甜点、λ/4 LC、E_C=e²/2C、χ 微扰式、CPW 自洽集);
 * 同一物理输入上的实测值 (two_pads C 矩阵 = 零厚度片配方 2026-08-24 实测,
   docs/physics.md「网格与收敛」) —— 物理回归锚, 不是 API 兼容锚;

@@ -1,0 +1,113 @@
+<svg viewBox="0 0 836 270" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:RTimes,RSong,'Noto Serif CJK SC','Songti SC',SimSun,serif">
+<rect width="836" height="270" fill="#fff"/>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f3f7a"/></marker>
+<marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3b6ea8"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+</defs>
+
+<!-- 输入文件框 (左侧留出回环线通道 x=8) -->
+<g stroke="#1f3f7a" stroke-width="1.2" fill="#eef3fb">
+<rect x="26" y="26" width="150" height="80" rx="4"/>
+<rect x="26" y="118" width="150" height="76" rx="4"/>
+</g>
+<g font-size="12.2" font-family="RTimes,RHei,'Noto Sans CJK SC',sans-serif" fill="#111">
+<text x="35" y="46">meta 文件</text>
+<text x="35" y="139">几何文件</text>
+</g>
+<g font-size="10.2" fill="#222">
+<text x="97" y="46" fill="#444">*.meta.yaml</text>
+<text x="35" y="64">图层映射与衬底材料参数</text>
+<text x="35" y="80">计算域、网格与电路参数</text>
+<text x="35" y="96">设计指标、优化与门配置</text>
+<text x="35" y="159">*.geo 或 *.layout.yaml</text>
+<text x="35" y="177">二维图形、模板与端口连接</text>
+</g>
+
+<!-- 必选主干处理步骤 -->
+<g stroke="#1f3f7a" stroke-width="1.2" fill="#f7f9fd">
+<rect x="204" y="114" width="158" height="80" rx="4"/>
+<rect x="382" y="114" width="142" height="80" rx="4"/>
+<rect x="544" y="114" width="126" height="80" rx="4"/>
+<rect x="690" y="114" width="140" height="80" rx="4"/>
+</g>
+
+<!-- 可选分支步骤（GDS 导出、门仿真） -->
+<g stroke="#1f3f7a" stroke-width="1.15" stroke-dasharray="4.5 2.5" fill="#f7f9fd">
+<rect x="204" y="26" width="158" height="66" rx="4"/>
+<rect x="690" y="26" width="140" height="66" rx="4"/>
+</g>
+
+<g font-size="12.2" font-family="RTimes,RHei,'Noto Sans CJK SC',sans-serif" fill="#111">
+<text x="213" y="46">掩模版输出（可选）</text>
+<text x="213" y="134">版图编译与静态检查</text>
+<text x="391" y="134">三维网格与求解配置</text>
+<text x="553" y="134">Palace 静电求解</text>
+<text x="699" y="134">电路量子化与指标核对</text>
+<text x="699" y="46">量子门仿真（可选）</text>
+</g>
+
+<g font-size="10.2" fill="#222">
+<text x="213" y="65">按图层映射导出 *.gds</text>
+<text x="213" y="81">渲染版图预览 *.gds.png</text>
+
+<text x="213" y="153">放置模板、生成共面波导</text>
+<text x="213" y="169">语法、连接与短路检查</text>
+<text x="213" y="185">自动生成比特与谐振腔条目</text>
+
+<text x="391" y="153">零厚度导体面嵌入界面</text>
+<text x="391" y="169">衬底与真空域剖分 (*.msh)</text>
+<text x="391" y="185">*.json · manifest.yaml</text>
+
+<text x="553" y="153">二阶有限元静电求解</text>
+<text x="553" y="169">输出 terminal-C.csv</text>
+<text x="553" y="185">解析电容矩阵</text>
+
+<text x="699" y="153">集总振子模型与精确能谱</text>
+<text x="699" y="169">计算耦合、ZZ 与读出参数</text>
+<text x="699" y="185">核对指标，写入 results.yaml</text>
+
+<text x="699" y="65">SuperGrad 脉冲参数优化</text>
+<text x="699" y="81">门误差写入 results.yaml</text>
+</g>
+
+<!-- meta 文件配置供给线 -->
+<g stroke="#3b6ea8" stroke-width="1.15" fill="none" marker-end="url(#am)">
+<path d="M176,58 H202"/>
+<path d="M176,90 H190 V134 H202"/>
+<path d="M101,26 V11 H453 V112"/>
+<path d="M453,11 H680 V134 H688"/>
+</g>
+<path d="M680,11 H760 V24" stroke="#3b6ea8" stroke-width="1.15" stroke-dasharray="4 2.5" fill="none" marker-end="url(#am)"/>
+
+<g font-size="9.6" fill="#2c5688">
+<text x="459" y="42">materials · airbox</text>
+<text x="459" y="56">mesh · solver</text>
+<text x="562" y="23">circuit_model · targets</text>
+<text x="766" y="21">gates</text>
+</g>
+
+<!-- 几何与主干数据流箭头 -->
+<g stroke="#1f3f7a" stroke-width="1.3" fill="none" marker-end="url(#ah)">
+<path d="M176,162 H202"/>
+<path d="M362,156 H380"/>
+<path d="M524,156 H542"/>
+<path d="M670,162 H688"/>
+</g>
+
+<!-- 可选分支箭头（二维几何→GDS，哈密顿量→门仿真） -->
+<g stroke="#1f3f7a" stroke-width="1.25" stroke-dasharray="4 2.5" fill="none" marker-end="url(#ah)">
+<path d="M283,114 V94"/>
+<path d="M760,114 V94"/>
+</g>
+
+<g fill="#2c5688" font-size="10.4" text-anchor="middle">
+<path d="M607,194 V204" stroke="#1f3f7a" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="607" y="217">电容矩阵写入 results.yaml 的 capacitance 段</text>
+</g>
+<!-- tune 闭环（从电路量子化与指标核对返回，不经过门仿真） -->
+<path d="M760,194 V242 H101 V196" stroke="#555" stroke-width="1.2" stroke-dasharray="4.5 3" fill="none" marker-end="url(#ag)"/>
+<path d="M101,242 H8 V66 H24" stroke="#555" stroke-width="1.2" stroke-dasharray="4.5 3" fill="none" marker-end="url(#ag)"/>
+<rect x="206" y="227" width="454" height="28" rx="3" fill="#fff" stroke="#888" stroke-width="0.9"/>
+<text x="433" y="245" text-anchor="middle" font-size="10.4" fill="#333">版图参数优化（tune）：根据指标偏差调整版图尺寸与结参数，生成新的描述文件</text>
+</svg>

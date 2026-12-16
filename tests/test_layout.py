@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """版图编排 (契约「版图编排」): 模板 (.geo + yaml) + 有序步骤 → 一个 gmsh 模型; 手写 .geo 混用;
-层槽位映射; 端口 → 定长路由 → net 认领; ground: sheet; 编排器纪律 (全部 raise)。
+层槽位映射; 端口 → 定长路由 → net 认领; ground: sheet; 编排器的各项检查。
 设计稿 docs/design/component-library.md v3.1。"""
 from __future__ import annotations
 
@@ -129,10 +129,10 @@ def test_nested_template_reexports_ports_and_externals(tmp_path):
     assert lay.subsystems[0]["length_drawn_um"] == pytest.approx(900.0)
 
 
-# ---------------------------------------------------------------- 纪律
+# ---------------------------------------------------------------- 检查
 def test_layout_discipline_raises_not_silent(tmp_path):
-    """契约「版图编排」: 编排器拒绝静默 —— 手写步骤删/改模板面; 画了外挂面却没人接; 不同 net 导体相交 (短路);
-    两口不正对; 模板 .geo 漏设输出变量 (NaN 置毒); 未知参数; 层槽位 kind 不兼容。"""
+    """契约「版图编排」: 编排器的检查 —— 手写步骤删/改模板面; 画了外挂面却没人接; 不同 net 导体相交 (短路);
+    两口不正对; 模板 .geo 漏设输出变量 (预填 NaN); 未知参数; 层槽位 kind 不兼容。"""
     from quantum_dsl import QuantumDslError, compile_layout, load_meta
     layers = {"m": {"kind": "conductor", "gds": [1, 0]}, "j": {"kind": "junction", "gds": [20, 0]}}
 
@@ -161,7 +161,7 @@ def test_layout_discipline_raises_not_silent(tmp_path):
         compile_steps("- {template: pad, name: A, layers: {metal: m}}\n"
                       "- {template: pad, name: B, layers: {metal: m}, at: [500, 0]}\n"
                       "- {template: cpw_meander, name: R, from: A.E, to: B.E, length: {mode: fixed, L: 800um}}")
-    # 模板 .geo 漏设输出 → 置毒 NaN 被抓
+    # 模板 .geo 漏设输出 → 读到预填的 NaN
     _write(tmp_path / "lazy.geo", 'SetFactory("OpenCASCADE");\ns = news; Rectangle(s) = {0,0,0,w,w};\nf() = {s};\n')
     _write(tmp_path / "lazy.yaml", """
         schema: quantum-dsl/template/1
@@ -188,7 +188,7 @@ def test_layout_discipline_raises_not_silent(tmp_path):
 
 # ---------------------------------------------------------------- 词汇扩展
 def test_meta_layers_table_and_identifier_layer_segment(tmp_path):
-    """契约「版图编排」 词汇: meta 'geo'/'layout' 二选一, 'layout' 必须配 'layers'; 层表 kind 受限、未知键 (如 z) raise;
+    """契约「版图编排」 词汇: meta 'geo'/'layout' 二选一, 'layout' 必须配 'layers'; 层表 kind 受限、未知键 (如 z) raise, z_um 须落在芯片表面;
     Physical 名第 2 段可以是标识符 (芯片层 id), 非数字非标识符 raise。"""
     from quantum_dsl import QuantumDslError, load_meta, parse_physical_name
     assert parse_physical_name("metal::m1::A::pad").layer == "m1"
@@ -200,7 +200,8 @@ def test_meta_layers_table_and_identifier_layer_segment(tmp_path):
     for body, msg in ((base + "geo: a.geo\nlayout: b.layout.yaml\n", "exactly one"),
                       (base + "layout: b.layout.yaml\n", "requires a 'layers'"),
                       (base + "geo: a.geo\nlayers: {a: {kind: metal}}\n", "kind"),
-                      (base + "geo: a.geo\nlayers: {a: {kind: conductor, z_um: 5}}\n", "unknown key")):
+                      (base + "geo: a.geo\nlayers: {a: {kind: conductor, z_um: 5}}\n", "no carrier given"),
+                      (base + "geo: a.geo\nlayers: {a: {kind: conductor, z: 0}}\n", "unknown key")):
         p.write_text(body, encoding="utf-8")
         with pytest.raises(QuantumDslError, match=msg):
             load_meta(p)
@@ -212,9 +213,9 @@ def test_meta_layers_table_and_identifier_layer_segment(tmp_path):
 
 
 def test_layout_guards_close_silent_paths(tmp_path):
-    """契约「版图编排」 纪律 (2026-09-13 代码审查补): 下面每一条都曾**静默**通过并产出错的电容 ——
+    """契约「版图编排」 检查 (2026-09-13 代码审查补): 下面每一条都曾不报错而产出错的电容 ——
     连接型步骤吞掉 at:/rot:; mirror: y 翻转路由轴本身; if: 指向未声明的参数被当成「关闭」;
-    模板子字典键拼错; kind 拼错; body: 伪造岛键; 外挂端口背后没有面; port(i) 简写逃过 NaN 置毒;
+    模板子字典键拼错; kind 拼错; body: 伪造岛键; 外挂端口背后没有面; port(i) 简写没有预填 NaN;
     Include 的宏库不进 manifest。"""
     from quantum_dsl import QuantumDslError, compile_layout, load_meta
     layers = {"m": {"kind": "conductor", "gds": [1, 0]}}
@@ -281,7 +282,7 @@ def test_layout_guards_close_silent_paths(tmp_path):
     with pytest.raises(QuantumDslError, match="no face was drawn behind it"):
         compile_steps(pair % ", params: {en: 0}" + route % "")
 
-    # port(i) 简写: gmsh 变量是进程级的, 条件赋值下会留着上一个实例的坐标 —— 必须被置毒抓到
+    # port(i) 简写: gmsh 变量是进程级的, 条件赋值下会留着上一个实例的坐标 —— 要靠预填 NaN 发现
     _write(tmp_path / "u.geo", """
         SetFactory("OpenCASCADE");
         s = news; Rectangle(s) = {0, -w/2, 0, w, w};  f() = {s};

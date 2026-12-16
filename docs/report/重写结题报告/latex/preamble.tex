@@ -1,0 +1,72 @@
+% 中文: 图、表等名称由 ctex 设为中文。字体随系统自动选 (Windows 用中易字体, Linux / Overleaf 用 Fandol)
+\PassOptionsToPackage{no-math}{fontspec}
+\usepackage[UTF8]{ctex}
+\setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmonofont{texgyrecursor}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, Scale=0.88]
+\xeCJKDeclareCharClass{CJK}{"2460 -> "2473}   % 带圈数字 ①—⑳ 用中文字体
+
+\usepackage{amsmath,amssymb,graphicx,booktabs,longtable,array,enumitem,xcolor,fvextra}
+\usepackage{xurl}
+\usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
+
+% elsarticle 的英文名称改中文
+\abstracttitle{摘要}
+\keywordtitle{关键词}
+\keywordtitlesep{：}
+\AtBeginDocument{\renewcommand\refname{参考文献}}
+
+% 标题: 正文 "1 引言", 附录 "附录 A 主要符号说明"; 四级以下不编号
+\setcounter{secnumdepth}{2}
+\newcommand\sectionlabel{\thesection}
+\makeatletter
+\renewcommand\@seccntformat[1]{\ifstrequal{#1}{section}{\sectionlabel}{\csname the#1\endcsname}\hskip 0.8em}
+\renewcommand\@makecaption[2]{\vskip\abovecaptionskip\small\centering #1\hskip 0.8em #2\par\vskip\belowcaptionskip}
+\renewcommand\LT@makecaption[3]{\LT@mcol\LT@cols c{\hbox to\z@{\hss\parbox[t]\LTcapwidth{\small\centering #1{#2}\hskip 0.8em #3\par\vskip 1.2ex}\hss}}}
+\setlength\LTcapwidth{\linewidth}
+\makeatother
+
+% 表格: P{宽} 为左对齐可换行的列
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\AtBeginEnvironment{longtable}{\small\linespread{1.15}\selectfont}
+\setlist{nosep,leftmargin=2.4em}
+\fvset{fontsize=\small,frame=single,rulecolor=\color{gray!60},breaklines,framesep=2mm}
+
+% \code{...}: 等宽代码名, 可在 / . , _ 之后断行
+\ExplSyntaxOn
+\NewDocumentCommand \code { m }
+  {
+    \group_begin:
+    \tl_set:Nn \l_tmpa_tl {#1}
+    \tl_replace_all:Nnn \l_tmpa_tl { / } { / \allowbreak }
+    \tl_replace_all:Nnn \l_tmpa_tl { . } { . \allowbreak }
+    \tl_replace_all:Nnn \l_tmpa_tl { , } { , \allowbreak }
+    \tl_replace_all:Nnn \l_tmpa_tl { \_ } { \_ \allowbreak }
+    \texttt { \tl_use:N \l_tmpa_tl }
+    \group_end:
+  }
+\ExplSyntaxOff
+
+% 插图: TikZ 直接画成印刷尺寸, 不缩放; 字体与正文相同, 字号 8—9 pt
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{figblue}{HTML}{0072B2}
+\definecolor{figred}{HTML}{D55E00}
+\tikzset{
+  every picture/.append style={line width=0.4pt,font=\footnotesize,>={Stealth[length=1.6mm,width=1.2mm]}},
+  box/.style={draw,align=center,inner sep=1mm,execute at begin node=\linespread{1.05}\selectfont},
+  note/.style={font=\scriptsize,align=center,text=black!65,inner sep=0.8mm,execute at begin node=\linespread{1.05}\selectfont},
+  opt/.style={densely dashed},
+  back/.style={draw=figred,text=figred},
+  cpw/.style={draw=figblue,line width=1.1pt},
+  dim/.style={{Stealth[length=1.2mm,width=0.9mm]}-{Stealth[length=1.2mm,width=0.9mm]},line width=0.3pt},
+  ext/.style={draw=black!45,line width=0.25pt},
+}
+
+% 尚未迁移的部分
+\newcommand\pending[1]{\par（#1）\par}
+
+% 目录: 到二级标题
+\setcounter{tocdepth}{2}
+\newcommand\reporttoc{{\hypersetup{linkcolor=black}\linespread{1}\small
+  \def\tmptocnumberline##1{附录~##1\hskip 0.8em}% elsarticle 的附录条目用这个命令排编号
+  \tableofcontents}}

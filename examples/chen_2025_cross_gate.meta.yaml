@@ -1,0 +1,27 @@
+# 用同一版十字结构拟合中心比特的结能，再在该比特的孤立模型上优化 X 门。
+# 版图和二阶静电设置沿用 chen_2025_cross，d 为 10 µm 的等效地距。
+schema: quantum-dsl/meta/1
+layout: chen_2025_cross.layout.yaml
+layers:
+  ta: {kind: conductor, gds: [1, 0]}
+  jj: {kind: junction, gds: [20, 0]}
+materials:
+  substrate: {eps_r: 10.0, thickness_um: 430}
+airbox: {top_um: 10, bottom_um: 500, side_um: 300}
+mesh: {max_size_um: 100, min_size_um: 4}
+solver: {type: electrostatic, order: 2, outer_boundary: ground}
+circuit_model:
+  resonators:
+    - {name: R11, net: R11, f_r: 6.9GHz, Z0: 50Ohm, mode: quarter_wave, drawn: claw}
+
+# 频率为文献中 12 个比特最大跃迁频率的均值。容差和脉冲时长为本例选取。
+targets:
+  source: Chen 2025 样本平均频率，用于标定结能
+  qubits:
+    Q11: {f01_exact_GHz: 4.139, tol: 0.1%}
+tune:
+  knobs:
+    - {param: Q11.E_J, target: Q11.f01_exact_GHz}
+  max_iter: 1
+gates:
+  - {name: X_Q11, kind: x_drag, qubit: Q11, t_gate: 20ns}

@@ -4,3 +4,4 @@ build/
 .pytest_cache/
 .claude/.outputdocs
 *.pdf
+.agents/session/

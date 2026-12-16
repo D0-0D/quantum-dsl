@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """GDS 分叉 (契约「GDS」): ``.geo`` → GDS, µm verbatim, 旁路网格。
 
-坐标 **µm 逐字** (gdstk Library ``unit=1e-6``), 不缩放 (SPEC「不双重缩放」)。
+坐标 **µm 逐字** (gdstk Library ``unit=1e-6``), 不缩放 (docs/SPEC.md §2 第 3 条)。
 映射两种口径: meta 有 ``layers:`` 表时按 **层** (Physical 名第 2 段 → ``layers[id].gds``,
 没给 gds 的层不进 GDS); 否则按 ``gds.by_role`` (role → {layer, datatype}); 不在映射里的
 面不进 GDS (映射就是选择机制 —— jj 要进 GDS 就映射 jj)。几何源 = ``.geo`` 路径或版图 Layout。
@@ -10,8 +10,10 @@
 差挖出的带孔 ground) 都稳健; 直边多边形的角点是网格顶点, 逐字保真。
 gmsh/gdstk 惰性 import (import 纯度)。
 
-``render_gds_png``: GDS → PNG 概览 (金属浅 / 衬底深 / jj 品红), build() 随 GDS 一起产
-``<stem>.gds.png``。带孔 ground 用 field − metal 布尔取真缝 (PIL 不会填孔)。PIL 惰性 import。
+倒装芯片的各层都用同一套俯视坐标 (从比特片看向载片), 不做镜像; 载片掩膜要不要翻转由流片方决定。
+
+``render_gds_png``: GDS → PNG 概览 (金属浅 / 衬底深 / jj 品红; 载片金属用较暗的蓝灰, 画在比特片金属下面),
+build() 随 GDS 一起产 ``<stem>.gds.png``。带孔 ground 用 field − metal 布尔取真缝 (PIL 不会填孔)。PIL 惰性 import。
 """
 
 from __future__ import annotations
@@ -21,9 +23,10 @@ from pathlib import Path
 from .errors import QuantumDslError
 from .geo import parse_physical_name
 
-__all__ = ["build_gds", "render_gds_png", "gds_map", "jj_gds_layers"]
+__all__ = ["build_gds", "render_gds_png", "gds_map", "jj_gds_layers", "carrier_gds_layers"]
 
 _METAL, _SUBSTRATE, _JJ = (225, 225, 225), (60, 60, 66), (255, 0, 200)
+_CARRIER = (104, 122, 150)
 
 
 def gds_map(meta) -> dict:
@@ -41,6 +44,12 @@ def jj_gds_layers(meta) -> tuple[int, ...]:
                      if spec["kind"] == "junction" and "gds" in spec)
     jj = ((meta.gds or {}).get("by_role") or {}).get("jj")
     return (int(jj["layer"]),) if jj else ()
+
+
+def carrier_gds_layers(meta) -> tuple[int, ...]:
+    """预览里画成载片颜色的 GDS 层号: z_um ≠ 0 的导体层。"""
+    return tuple(spec["gds"][0] for spec in meta.layers.values()
+                 if spec.get("z_um") and spec["kind"] == "conductor" and "gds" in spec)
 
 
 def build_gds(source, meta, out) -> Path:
@@ -113,8 +122,8 @@ def build_gds(source, meta, out) -> Path:
     return out
 
 
-def render_gds_png(gds_path, out, jj_layers=(), px_per_um=None, bbox=None) -> Path:
-    """GDS → PNG。``jj_layers`` 的多边形画品红, 其余一律金属。``px_per_um=None`` →
+def render_gds_png(gds_path, out, jj_layers=(), px_per_um=None, bbox=None, carrier_layers=()) -> Path:
+    """GDS → PNG。``jj_layers`` 的多边形画品红, ``carrier_layers`` 画成载片金属并压在最下面, 其余一律金属。``px_per_um=None`` →
     长边 2000 px; ``bbox=((x0, y0), (x1, y1))`` µm 裁剪, 默认整个 cell。"""
     import gdstk
     from PIL import Image, ImageDraw
@@ -124,17 +133,25 @@ def render_gds_png(gds_path, out, jj_layers=(), px_per_um=None, bbox=None) -> Pa
     if not polys:
         raise QuantumDslError(f"render_gds_png: {gds_path} has no polygons")
     jj_layers = set(jj_layers)
-    metal = [p for p in polys if p.layer not in jj_layers]
+    carrier_layers = set(carrier_layers)
+    planes = [(_CARRIER, [p for p in polys if p.layer in carrier_layers]),
+              (_METAL, [p for p in polys if p.layer not in jj_layers | carrier_layers])]
     (x0, y0), (x1, y1) = bbox or cell.bounding_box()
     s = px_per_um or 2000 / max(x1 - x0, y1 - y0)
-    img = Image.new("RGB", (int((x1 - x0) * s) + 1, int((y1 - y0) * s) + 1), _METAL)
-    draw = ImageDraw.Draw(img)
+    img = Image.new("RGB", (int((x1 - x0) * s) + 1, int((y1 - y0) * s) + 1), _SUBSTRATE)
 
     def px(pts):
         return [((x - x0) * s, (y1 - y) * s) for x, y in pts]
 
-    for gap in gdstk.boolean(gdstk.rectangle((x0, y0), (x1, y1)), metal, "not"):
-        draw.polygon(px(gap.points), fill=_SUBSTRATE)
+    for color, metal in planes:            # 由下往上: 每层一张蒙版 (金属 = 255), 缝用布尔差取
+        if not metal:
+            continue
+        mask = Image.new("L", img.size, 255)
+        mdraw = ImageDraw.Draw(mask)
+        for gap in gdstk.boolean(gdstk.rectangle((x0, y0), (x1, y1)), metal, "not"):
+            mdraw.polygon(px(gap.points), fill=0)
+        img.paste(color, (0, 0), mask)
+    draw = ImageDraw.Draw(img)
     for p in polys:
         if p.layer in jj_layers:
             draw.polygon(px(p.points), fill=_JJ)

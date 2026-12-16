@@ -1,0 +1,69 @@
+<svg viewBox="0 0 396 256" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:RTimes,RSong,'Noto Serif CJK SC','Songti SC',SimSun,serif">
+<rect width="396" height="256" fill="#fff"/>
+<defs><clipPath id="ct-clip"><rect x="58.0" y="12.0" width="318.0" height="194.0"/></clipPath></defs>
+<line x1="76.71" y1="12.0" x2="76.71" y2="206.0" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="76.71" y1="206.0" x2="76.71" y2="209.5" stroke="#222" stroke-width="0.9"/>
+<text x="76.71" y="220.0" font-size="9.5" fill="#222" text-anchor="middle">10</text>
+<line x1="170.24" y1="12.0" x2="170.24" y2="206.0" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="170.24" y1="206.0" x2="170.24" y2="209.5" stroke="#222" stroke-width="0.9"/>
+<text x="170.24" y="220.0" font-size="9.5" fill="#222" text-anchor="middle">20</text>
+<line x1="263.76" y1="12.0" x2="263.76" y2="206.0" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="263.76" y1="206.0" x2="263.76" y2="209.5" stroke="#222" stroke-width="0.9"/>
+<text x="263.76" y="220.0" font-size="9.5" fill="#222" text-anchor="middle">30</text>
+<line x1="357.29" y1="12.0" x2="357.29" y2="206.0" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="357.29" y1="206.0" x2="357.29" y2="209.5" stroke="#222" stroke-width="0.9"/>
+<text x="357.29" y="220.0" font-size="9.5" fill="#222" text-anchor="middle">40</text>
+<line x1="58.0" y1="206.00" x2="376.0" y2="206.00" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="54.5" y1="206.00" x2="58.0" y2="206.00" stroke="#222" stroke-width="0.9"/>
+<text x="52.0" y="209.5" font-size="9.5" fill="#222" text-anchor="end">10<tspan dy="-4" font-size="7.2">−11</tspan></text>
+<line x1="58.0" y1="170.73" x2="376.0" y2="170.73" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="54.5" y1="170.73" x2="58.0" y2="170.73" stroke="#222" stroke-width="0.9"/>
+<text x="52.0" y="174.2" font-size="9.5" fill="#222" text-anchor="end">10<tspan dy="-4" font-size="7.2">−9</tspan></text>
+<line x1="58.0" y1="135.45" x2="376.0" y2="135.45" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="54.5" y1="135.45" x2="58.0" y2="135.45" stroke="#222" stroke-width="0.9"/>
+<text x="52.0" y="139.0" font-size="9.5" fill="#222" text-anchor="end">10<tspan dy="-4" font-size="7.2">−7</tspan></text>
+<line x1="58.0" y1="100.18" x2="376.0" y2="100.18" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="54.5" y1="100.18" x2="58.0" y2="100.18" stroke="#222" stroke-width="0.9"/>
+<text x="52.0" y="103.7" font-size="9.5" fill="#222" text-anchor="end">10<tspan dy="-4" font-size="7.2">−5</tspan></text>
+<line x1="58.0" y1="64.91" x2="376.0" y2="64.91" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="54.5" y1="64.91" x2="58.0" y2="64.91" stroke="#222" stroke-width="0.9"/>
+<text x="52.0" y="68.4" font-size="9.5" fill="#222" text-anchor="end">10<tspan dy="-4" font-size="7.2">−3</tspan></text>
+<line x1="58.0" y1="29.64" x2="376.0" y2="29.64" stroke="#eef1f6" stroke-width="0.8"/>
+<line x1="54.5" y1="29.64" x2="58.0" y2="29.64" stroke="#222" stroke-width="0.9"/>
+<text x="52.0" y="33.1" font-size="9.5" fill="#222" text-anchor="end">10<tspan dy="-4" font-size="7.2">−1</tspan></text>
+<polyline points="76.71,97.37 170.24,152.86 263.76,174.91 357.29,186.04" fill="none" stroke="#7a8494" stroke-width="1.85" clip-path="url(#ct-clip)"/>
+<circle cx="76.71" cy="97.37" r="3.0" fill="#7a8494" stroke="#fff" stroke-width="0.6"/>
+<circle cx="170.24" cy="152.86" r="3.0" fill="#7a8494" stroke="#fff" stroke-width="0.6"/>
+<circle cx="263.76" cy="174.91" r="3.0" fill="#7a8494" stroke="#fff" stroke-width="0.6"/>
+<circle cx="357.29" cy="186.04" r="3.0" fill="#7a8494" stroke="#fff" stroke-width="0.6"/>
+<polyline points="76.71,38.01 170.24,40.36 263.76,50.88 357.29,51.27" fill="none" stroke="#c2410c" stroke-width="1.85" clip-path="url(#ct-clip)"/>
+<circle cx="76.71" cy="38.01" r="3.0" fill="#c2410c" stroke="#fff" stroke-width="0.6"/>
+<circle cx="170.24" cy="40.36" r="3.0" fill="#c2410c" stroke="#fff" stroke-width="0.6"/>
+<circle cx="263.76" cy="50.88" r="3.0" fill="#c2410c" stroke="#fff" stroke-width="0.6"/>
+<circle cx="357.29" cy="51.27" r="3.0" fill="#c2410c" stroke="#fff" stroke-width="0.6"/>
+<polyline points="76.71,48.78 170.24,68.71 263.76,71.59 357.29,67.35" fill="none" stroke="#0f766e" stroke-width="1.85" clip-path="url(#ct-clip)"/>
+<rect x="73.91" y="45.98" width="5.6" height="5.6" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<rect x="167.44" y="65.91" width="5.6" height="5.6" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<rect x="260.96" y="68.79" width="5.6" height="5.6" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<rect x="354.49" y="64.55" width="5.6" height="5.6" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<polyline points="76.71,58.66 170.24,76.47 263.76,92.17 357.29,88.61" fill="none" stroke="#0f766e" stroke-width="1.85" stroke-dasharray="5.5,2.8" clip-path="url(#ct-clip)"/>
+<polygon points="76.71,55.06 73.41,61.26 80.01,61.26" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<polygon points="170.24,72.87 166.94,79.07 173.54,79.07" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<polygon points="263.76,88.57 260.46,94.77 267.06,94.77" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<polygon points="357.29,85.01 353.99,91.21 360.59,91.21" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<rect x="58.0" y="12.0" width="318.0" height="194.0" fill="none" stroke="#222" stroke-width="1.05"/>
+<line x1="190.0" y1="108.1" x2="214.0" y2="108.1" stroke="#7a8494" stroke-width="1.85"/>
+<circle cx="202.00" cy="108.12" r="3.0" fill="#7a8494" stroke="#fff" stroke-width="0.6"/>
+<text x="218.0" y="111.3" font-size="8.8" fill="#111">单比特孤立模型</text>
+<line x1="190.0" y1="122.6" x2="214.0" y2="122.6" stroke="#c2410c" stroke-width="1.85"/>
+<circle cx="202.00" cy="122.62" r="3.0" fill="#c2410c" stroke="#fff" stroke-width="0.6"/>
+<text x="218.0" y="125.8" font-size="8.8" fill="#111">v1：Q2 = 5.0 GHz，g = 8 MHz</text>
+<line x1="190.0" y1="137.1" x2="214.0" y2="137.1" stroke="#0f766e" stroke-width="1.85"/>
+<rect x="199.20" y="134.32" width="5.6" height="5.6" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<text x="218.0" y="140.3" font-size="8.8" fill="#111">v2：Q2 = 4.7 GHz，g = 8 MHz</text>
+<line x1="190.0" y1="151.6" x2="214.0" y2="151.6" stroke="#0f766e" stroke-width="1.85" stroke-dasharray="5.5,2.8"/>
+<polygon points="202.00,148.02 198.70,154.22 205.30,154.22" fill="#0f766e" stroke="#fff" stroke-width="0.6"/>
+<text x="218.0" y="154.8" font-size="8.8" fill="#111">v3：Q2 = 4.7 GHz，g = 4 MHz</text>
+<text x="217.0" y="238.0" font-size="10" fill="#111" text-anchor="middle">门时长 <tspan font-style="italic">t</tspan><tspan dy="2" font-size="7.8" font-style="italic">g</tspan><tspan dy="-2">（ns）</tspan></text>
+<text x="16" y="109.0" font-size="10" fill="#111" text-anchor="middle" transform="rotate(-90 16 109.0)">平均门误差 1 − <tspan font-style="italic">F</tspan></text>
+</svg>

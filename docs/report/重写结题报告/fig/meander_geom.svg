@@ -1,0 +1,103 @@
+<svg viewBox="0 0 760 276" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:RTimes,RSong,'Noto Serif CJK SC','Songti SC',SimSun,serif">
+<rect width="760" height="276" fill="#fff"/>
+<defs>
+<marker id="mA" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#444"/></marker>
+<marker id="mAs" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M9,1 L0,5 L9,9 z" fill="#444"/></marker>
+<marker id="mR" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#b83a2d"/></marker>
+<marker id="mRs" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M9,1 L0,5 L9,9 z" fill="#b83a2d"/></marker>
+<marker id="mVec" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto"><path d="M0,0.8 L9.5,5 L0,9.2 z" fill="#111"/></marker>
+<pattern id="hObs" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+<line x1="0" y1="0" x2="0" y2="7" stroke="#ccd3de" stroke-width="1.2"/>
+</pattern>
+</defs>
+
+<!-- 上下有效内缩边界（区域边界内缩 W/2，上侧带台阶以展示逐弯余量差异） -->
+<path d="M52,8 H686 V20 H324 V50 H52 Z" fill="url(#hObs)"/>
+<path d="M52,50 H324 V20 H686" fill="none" stroke="#6c788b" stroke-width="1.2" stroke-dasharray="5 3"/>
+<rect x="52" y="256" width="634" height="12" fill="url(#hObs)"/>
+<line x1="52" y1="256" x2="686" y2="256" stroke="#6c788b" stroke-width="1.2" stroke-dasharray="5 3"/>
+
+<text x="155" y="64" font-size="9.6" fill="#4a5568" text-anchor="middle">上侧内缩边界（狭窄段）</text>
+<text x="562" y="34" font-size="9.6" fill="#4a5568" text-anchor="middle">上侧内缩边界（宽阔段）</text>
+<text x="335" y="251" font-size="9.6" fill="#4a5568" text-anchor="middle">下侧内缩边界（内缩 W/2）</text>
+
+<!-- 弯 3 触界极限虚线半圆（轴在 y=136, R=30, 上界 y=20 => u_3^max = 136 - 20 - 30 = 86, 圆心 (395, 50)） -->
+<path d="M365,50 A30,30 0 0 1 425,50" fill="none" stroke="#b83a2d" stroke-width="1" stroke-dasharray="3.5 2.5"/>
+
+<!-- 原轴向直段 A -> B 被蛇形块替换的一截参考虚线（y = 136, x: 215 -> 455） -->
+<line x1="215" y1="136" x2="455" y2="136" stroke="#8a94a6" stroke-width="1.1" stroke-dasharray="4 3"/>
+
+<!-- 蛇形线中心线（n = 4 条腿，3 个 180° 弯，R = 30，比例系数 λ = 0.65）：
+     u_1^max = 136 - 50 - 30 = 56  => u_1 = 30 + 0.65*26 = 46.9 (圆心 y = 89.1, 弧顶 59.1)
+     u_2^max = 256 - 136 - 30 = 90 => u_2 = 30 + 0.65*60 = 69 -> 取下界更近或取 λ=0.55:
+     用 λ = 0.55:
+       u_1 = 30 + 0.55*26 = 44.3  (圆心 C1=(275, 91.7), 弧顶 61.7)
+       u_2 = 30 + 0.55*40 = 52.0  (圆心 C2=(335, 188.0), 弧底 218.0, 留出下方标尺空间 y=236!)
+       u_3 = 30 + 0.55*56 = 60.8 -> 取 λ=0.68 且下侧有已放直线障碍或直接取 u_2 = 52 (弧底 218):
+       令下侧内缩边界在 y = 228? 不，轴向标尺放在轴外侧上方或下方 y=238 即可（内缩边界本身是概念示意，标尺画在 y=238 完全合理！） -->
+<path d="M75,136 L215,136 A30,30 0 0 0 245,106 L245,89 A30,30 0 0 1 305,89 L305,188 A30,30 0 0 0 365,188 L365,68 A30,30 0 0 1 425,68 L425,106 A30,30 0 0 0 455,136 L635,136"
+      fill="none" stroke="#1f3f7a" stroke-width="2.5"/>
+
+<!-- 端点 A、B 与三个半圆圆心 -->
+<circle cx="75" cy="136" r="3.2" fill="#111"/>
+<circle cx="635" cy="136" r="3.2" fill="#111"/>
+<text x="65" y="140" font-size="11" font-style="italic" fill="#111" text-anchor="end">A</text>
+<text x="645" y="140" font-size="11" font-style="italic" fill="#111">B</text>
+
+<g fill="#b83a2d">
+<circle cx="275" cy="89" r="2.6"/>
+<circle cx="335" cy="188" r="2.6"/>
+<circle cx="395" cy="68" r="2.6"/>
+</g>
+<circle cx="395" cy="50" r="2.2" fill="none" stroke="#b83a2d" stroke-width="1"/>
+
+<!-- u_1, u_2, u_3 与 u_3^max 标注 -->
+<g stroke="#b83a2d" stroke-width="1" marker-start="url(#mRs)" marker-end="url(#mR)">
+<line x1="275" y1="136" x2="275" y2="91"/>
+<line x1="335" y1="136" x2="335" y2="186"/>
+<line x1="395" y1="136" x2="395" y2="70"/>
+</g>
+<line x1="395" y1="50" x2="478" y2="50" stroke="#b83a2d" stroke-width="0.85" stroke-dasharray="2.5 2"/>
+<line x1="472" y1="136" x2="472" y2="52" stroke="#b83a2d" stroke-width="1" marker-start="url(#mRs)" marker-end="url(#mR)"/>
+
+<g font-size="10.5" fill="#b83a2d">
+<text x="269" y="117" text-anchor="end"><tspan font-style="italic">u</tspan><tspan font-size="7.8" dy="2">1</tspan></text>
+<text x="329" y="166" text-anchor="end"><tspan font-style="italic">u</tspan><tspan font-size="7.8" dy="2">2</tspan></text>
+<text x="389" y="106" text-anchor="end"><tspan font-style="italic">u</tspan><tspan font-size="7.8" dy="2">3</tspan></text>
+<text x="479" y="96"><tspan font-style="italic">u</tspan><tspan font-size="7.8" dy="3">3</tspan><tspan font-size="7.8" dy="-7">max</tspan></text>
+</g>
+
+<!-- 半圆半径 R 标注（在弯 2 上） -->
+<line x1="335" y1="188" x2="356.2" y2="209.2" stroke="#1f3f7a" stroke-width="1.05" marker-end="url(#mA)"/>
+<text x="355" y="198" font-size="10.2" font-style="italic" fill="#1f3f7a">R</text>
+
+<!-- 相邻两腿间距 2R（腿 2 x=305 到 腿 3 x=365，放在轴上方 y=114 净空区） -->
+<line x1="307" y1="114" x2="363" y2="114" stroke="#444" stroke-width="0.95" marker-start="url(#mAs)" marker-end="url(#mA)"/>
+<text x="335" y="108" font-size="9.8" fill="#222" text-anchor="middle">2<tspan font-style="italic">R</tspan></text>
+
+<!-- 轴向分段标尺：ℓ_in, 2nR (n=4), ℓ_out（统一在 y=236 处，弯2弧底为 y=218，留有 18px 净空） -->
+<g stroke="#9aa4b5" stroke-width="0.85" stroke-dasharray="2.5 2">
+<line x1="75" y1="141" x2="75" y2="242"/>
+<line x1="215" y1="141" x2="215" y2="242"/>
+<line x1="455" y1="141" x2="455" y2="242"/>
+<line x1="635" y1="141" x2="635" y2="242"/>
+</g>
+<g stroke="#444" stroke-width="0.95" marker-start="url(#mAs)" marker-end="url(#mA)">
+<line x1="77" y1="236" x2="213" y2="236"/>
+<line x1="217" y1="236" x2="453" y2="236"/>
+<line x1="457" y1="236" x2="633" y2="236"/>
+</g>
+<g font-size="10.2" fill="#222" text-anchor="middle">
+<text x="145" y="230"><tspan font-style="italic">ℓ</tspan><tspan font-size="7.8" dy="2">in</tspan></text>
+<text x="335" y="231">2<tspan font-style="italic">nR</tspan>（<tspan font-style="italic">n</tspan> = 4）</text>
+<text x="545" y="230"><tspan font-style="italic">ℓ</tspan><tspan font-size="7.8" dy="2">out</tspan></text>
+</g>
+
+<!-- 局部正交基 (t, n) -->
+<g stroke="#111" stroke-width="1.2" fill="none" marker-end="url(#mVec)">
+<line x1="696" y1="136" x2="740" y2="136"/>
+<line x1="696" y1="136" x2="696" y2="92"/>
+</g>
+<text x="745" y="140" font-size="10.8" font-style="italic" fill="#111">t</text>
+<text x="696" y="85" font-size="10.8" font-style="italic" fill="#111" text-anchor="middle">n</text>
+</svg>

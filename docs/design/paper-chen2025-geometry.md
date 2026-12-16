@@ -4,7 +4,7 @@
 > using unified control*, Nature Physics **21**, 1489–1496 (2025), doi 10.1038/s41567-025-02990-x, arXiv:2502.03612。
 > 本文只做取证：从正文 Fig. 1a 照片量几何、从补充材料（SI）抄电路参数、判断阵列拓扑、列验证清单。**不改仓库代码。**
 > 量法与容差写法沿用 [`../report/Aug27/04-论文验证闭环-sung.md`](../report/Aug27/04-论文验证闭环-sung.md) §2–§3。
-> 2026-09-12。论文 PDF 存 `docs/`（`*.pdf` 被 gitignore，不进仓）；裁图 / 掩膜当时在 scratchpad `paperB/`，已丢（见文末索引）。
+> 2026-09-12。论文 PDF 存 `docs/papers/`（`*.pdf` 被 gitignore，不进仓）；裁图 / 掩膜当时在 scratchpad `paperB/`，已丢（见文末索引）。
 > **2026-10-14 订正**：表 #14 与 §6 读出那条——两个暗方块是 λ/4 短路端的开窗，**不是 In bump**（核对了正文与官方 SI 原文）。
 >
 > **2026-10-14 订正 ②（比例尺读错，§3–§6 全部 µm 数字作废，以 §3.3 为准）**：§3 量的是 Nature PDF 嵌的 **573×296 JPEG**（6.4 µm/原生像素），
@@ -16,7 +16,7 @@
 > **落地（2026-09-13）**：`examples/lib/disc_transmon` / `bar_coupler` + `examples/chen_2025_3x3.layout.yaml`，只有比特 + 耦合器（无读出）。
 > 采用值：盘 390、缝 70 @ −45°、爪厚 40 / ±20° / 间隙 12 / 颈 20、条 30、五边形 378 底 × 300 总高 × 直壁 125（屋顶 175 ≈ 43°，§3.2 的三个量不能同时成立）、
 > 条–板缝 75（底 y = 90）、五边形中心距 to 端盘心 540、pitch 1383、d = `airbox.top_um` = 5、蓝宝石标量 ε 10 / 430 µm。纵向耦合器 = `from: 下.N, to: 上.S, mirror: x`。
-> 首个 QCQ 块（Q01–H01–Q11）本机 Palace 结果与 SI §D 的对照见 `.claude/session/2609131337.md`。
+> 首个 QCQ 块（Q01–H01–Q11）本机 Palace 结果与 SI §D 的对照见 `.agents/session/2609131337.md`。
 
 ---
 
@@ -43,11 +43,11 @@
 
 | 资料 | 状态 | 路径 / 出处 |
 |---|---|---|
-| 正文 PDF（9 页） | 有 | `docs/s41567-025-02990-x.pdf` |
-| **补充材料 SI（27 页，§A–§R）** | **拿到** | `docs/s41567-025-02990-x_SI.pdf`（Springer ESM `41567_2025_2990_MOESM1_ESM.pdf`） |
-| arXiv:2502.03612（48 页 = 正文 + 同一份 SI） | 拿到 | `docs/arxiv_2502.03612.pdf`；SI 部分与官方 SI 的 §D 电容、§E 原文、Table I 逐项一致（2026-10-14 核） |
+| 正文 PDF（9 页） | 有 | `docs/papers/s41567-025-02990-x.pdf` |
+| **补充材料 SI（27 页，§A–§R）** | **拿到** | `docs/papers/s41567-025-02990-x_SI.pdf`（Springer ESM `41567_2025_2990_MOESM1_ESM.pdf`） |
+| arXiv:2502.03612（48 页 = 正文 + 同一份 SI） | 拿到 | `docs/papers/arxiv_2502.03612.pdf`；SI 部分与官方 SI 的 §D 电容、§E 原文、Table I 逐项一致（2026-10-14 核） |
 | Fig. 1 逐 panel 裁图（600 dpi） | 丢 | （2026-09-12 存 scratchpad `paperB/`，**已随 scratchpad 清掉**，要用需重裁） |
-| SI Fig. S4（集总电路）、Table SI、Fig. S6（晶格示意） | 在 SI 里 | 直接看 `docs/s41567-025-02990-x_SI.pdf` |
+| SI Fig. S4（集总电路）、Table SI、Fig. S6（晶格示意） | 在 SI 里 | 直接看 `docs/papers/s41567-025-02990-x_SI.pdf` |
 | ref.20 Wang et al. npj QI 8, 3 (2022)（Ta 比特工艺） | 只看到摘要 | 无几何尺寸 |
 | ref.21 Sete et al. 2021 floating coupler | 未下载 | Rigetti 的设计，与本器件几何无关，只是"浮动耦合器"的出处 |
 | **BAQIS 同工艺 flip-chip：arXiv:2106.00341**（"flipmon"） | 摘录 | **真空间隙 5 ± 0.4 µm**，In bump 直径 20–50 µm，Ta 120 nm；附录 C 有一张 **3×3 flipmon + 12 耦合器**的版图（只设计未制备）。注意 flipmon 是一板在顶片、一板在载片，**不是**本器件的两半圆同片结构 |
@@ -135,10 +135,10 @@ Fig. 1a 顶部照片，600 dpi 渲染后 1185 × 630 px（照片有效区 1144 �
 
 ### 3.3 arXiv 原图重测（2026-10-14，取代 §3.1–§3.2）
 
-原图：`pdfimages -png -f 3 -l 3 docs/arxiv_2502.03612.pdf <out>` → `<out>-008.png`（2675×1382，无假彩；arXiv 源码包 `Figure1.pdf` 里是同一张）。
+原图：`pdfimages -png -f 3 -l 3 docs/papers/arxiv_2502.03612.pdf <out>` → `<out>-008.png`（2675×1382，无假彩；arXiv 源码包 `Figure1.pdf` 里是同一张）。
 **1.368 µm/px**（标尺 365.5 px，系统不确定度 ±0.3%）。盘：从圆心每 0.5° 一条射线、亚像素过零取边，拟合圆；缝 / 条：垂直剖面两边各拟合直线；
 五边形：直壁 / 底 / 两坡各拟合直线求尖角。两套独立实现（主会话 + subagent 复核）像素级一致（≤ 0.3 px）；脚本与输出
-`.claude/chen-evidence/photo_remeasure_2610/`。阈值 ±25 灰度 → 每条边 ±0.7 µm；原图做过锐化，**≤ 3 px 的结构（读出爪间隙、CPW、细线）只给 ±1 µm**。
+`.agents/chen-evidence/photo_remeasure_2610/`。阈值 ±25 灰度 → 每条边 ±0.7 µm；原图做过锐化，**≤ 3 px 的结构（读出爪间隙、CPW、细线）只给 ±1 µm**。
 叠图核对：模板画出的 GDS 轮廓叠回原图，盘 / 缝 / 爪 / 条 / 五边形逐边重合。
 
 | 量 | 旧（§3.2） | 原图重测（= 模板默认） | 备注 |
@@ -267,9 +267,9 @@ Fig. 1a 顶部照片，600 dpi 渲染后 1185 × 630 px（照片有效区 1144 �
 
 | 要查什么 | 路径 |
 |---|---|
-| 正文 PDF | `docs/s41567-025-02990-x.pdf` |
-| 官方 SI PDF | `docs/s41567-025-02990-x_SI.pdf` |
-| arXiv 全文（正文 + SI） | `docs/arxiv_2502.03612.pdf` |
+| 正文 PDF | `docs/papers/s41567-025-02990-x.pdf` |
+| 官方 SI PDF | `docs/papers/s41567-025-02990-x_SI.pdf` |
+| arXiv 全文（正文 + SI） | `docs/papers/arxiv_2502.03612.pdf` |
 | SI Fig. S4（集总电路 + 11 个 C）、Table I、Fig. S6（晶格示意） | 官方 SI §D / §G 内 |
 | BAQIS flip-chip 间隙 5 ± 0.4 µm 出处 | arXiv:2106.00341（ar5iv 摘录，未存 PDF） |
 

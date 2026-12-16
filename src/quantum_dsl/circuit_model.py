@@ -19,14 +19,15 @@
   必须保留 C⁻¹_ij 符号 (将来做时别搬这里的 abs)。
 * SQUID: ``E_J(φ) = (E_J1+E_J2)·hypot(cos πφ, d·sin πφ)``,
   ``d = (E_J1−E_J2)/(E_J1+E_J2)`` — 无奇点形式 (tan 写法在 φ=0.5 除零)。
-* 防线 (docs/physics.md §10): 求逆前查反对称残差 ``‖C−Cᵀ‖_F/‖C‖_F`` (超 1e-6 即解
+* 输入检查 (docs/physics.md §10): 求逆前查反对称残差 ``‖C−Cᵀ‖_F/‖C‖_F`` (超 1e-6 即解
   本身有病, raise 而非对称化掩盖) 再 ``(C+Cᵀ)/2``; L_J/E_J 拒 nan/inf/≤0
   (``not (isfinite(v) and v>0)`` — nan 过得了 ``<=0``); 未被认领的 label
-  禁止静默接地 (v3 实案: 静默接地删掉 25 MHz 中介耦合 / C_Σ 错 1.70×)。
+  报错, 不当作接地 (v3 当作接地时丢掉过 25 MHz 中介耦合, C_Σ 错 1.70×)。
 
 * **无结导体** (2026-10-04, docs/physics.md §8.1) 必须显式声明处置, 否则照旧 raise:
   ``floating`` = 电中性浮岛, 先 Schur 消元; ``ports`` = 外接负载 R 的导体 (馈线 / 驱动线),
-  AC 接地后删行列, 但它与各模的互容 C_kp 留作衰减: ``Γ = ω²·Σ_p C_kp²·R_p / C_eff``
+  AC 接地后删行列, 但它与各模的互容 C_kp 留作衰减: ``Γ = ω²·Σ_p C_kp²·R_p / C_eff``;
+  浮动元件的共模 σ 总电荷为零, 先全部消去再取 C_kp (跨在馈线上的耦合器由此把电压传给比特)
   (Göppl 2008 Eq. 14–21 的 Norton 等效, ωC_κR ≪ 1); ``resonators`` = 传输线谐振腔的集总 LC 节点:
   ``(C_r, L_r) = resonator_lumped_lc(f_bare, Z0, mode)``, 网格里画的是整条线 (``drawn: full``) 时
   **用 C_r 换掉该 net 的 FEM 对地电容** (互容全留), 只画耦合爪 (``drawn: claw``) 时 C_r 叠加。
@@ -339,7 +340,7 @@ def _junction_e_j_joule(j: dict) -> float:
     if "L_J" in j:
         l_j = j["L_J"]
         # isfinite 必须查: nan 过得了 <=0, 下游 f01<=0 对 nan 也是 False,
-        # 会静默写出一整条 nan 结果 (1e400 溢出成 inf 同理)。
+        # 会写出一整条 nan 结果 (1e400 溢出成 inf 同理)。
         if not (isinstance(l_j, (int, float)) and not isinstance(l_j, bool)
                 and math.isfinite(l_j) and l_j > 0):
             raise QuantumDslError(
@@ -429,8 +430,8 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
         ports:      dict 列表 ``{name, net, R (Ω)}``: 外接负载的导体 (直通馈线从耦合点看是 Z0/2)。
         floating:   net 名列表: 电中性浮岛, 先 Schur 消元。
 
-    每个 label 必须被 **恰好一个** junction / resonator / port / floating 认领: 未认领 = 会被静默接地
-    (v3 实案 C_Σ 错 1.70×) → raise。
+    每个 label 必须被 **恰好一个** junction / resonator / port / floating 认领: 有遗漏就报错
+    (当作接地处理会让 C_Σ 错到 1.70×)。
     """
     if not junctions:
         raise QuantumDslError("solve_circuit_model needs >=1 junction")
@@ -448,7 +449,7 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
                     f"maxwell_fF[{i}][{jcol}] = {maxwell_fF[i][jcol]} is not "
                     f"finite — refusing a nan/inf matrix")
 
-    # 防线 (physics.md §10 #6): 反对称残差超阈值 = 解本身有病, 不能靠对称化掩盖。
+    # physics.md §10 #6: 反对称残差超阈值说明求解结果有问题, 先报错, 不做对称化。
     asym = math.sqrt(sum((maxwell_fF[i][jc] - maxwell_fF[jc][i]) ** 2
                          for i in range(n) for jc in range(n)))
     norm = math.sqrt(sum(v * v for row in maxwell_fF for v in row))
@@ -544,7 +545,7 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
         parsed.append((name, islands, _junction_e_j_joule(j)))
     node_idx += [r[2] for r in res_parsed]
 
-    # 防线 (physics.md §10 #7): 未认领 label 禁止静默接地。
+    # physics.md §10 #7: 每个 label 都要有归属。
     unclaimed = [lab for i, lab in enumerate(labels) if i not in claimed]
     if unclaimed:
         raise QuantumDslError(
@@ -582,12 +583,21 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
     cinv = _invert_matrix(                           # F⁻¹, 含 σ 块
         [[v * _F_PER_FF for v in r] for r in cprime])
 
-    def decay(k, f_hz):
-        """模 k (B 的列) 经全部 port 的能量衰减率 Γ (1/s): Norton ωC_κR ≪ 1, Γ = ω²·ΣC_kp²·R / C_eff。"""
-        tot = 0.0
+    # 各模对每个 port 的互容 (fF)。共模 σ 没有电感、总电荷为零, 与 C' 一起做 Schur 消元:
+    # c̃_k = c_k − C'_kσ·C'_σσ⁻¹·c_σ。只消 σ, 其余结模与腔仍是动力学自由度 (经它们的衰减是 Purcell, 另算)。
+    n_dyn = n_theta + n_res
+    port_modes: list[tuple[float, list[float]]] = []
+    if port_mut:
+        s_inv = _invert_matrix([r[n_dyn:] for r in cprime[n_dyn:]]) if n_sigma else []
         for r_ohm, mut in port_mut:
-            c_kp = sum(b_mat[rw][k] * mut[node_idx[rw]] for rw in range(len(node_idx))) * _F_PER_FF
-            tot += c_kp * c_kp * r_ohm
+            c = [sum(b_mat[rw][k] * mut[node_idx[rw]] for rw in range(len(node_idx))) for k in range(n_cols)]
+            v_s = [sum(a * b for a, b in zip(row_s, c[n_dyn:])) for row_s in s_inv]
+            port_modes.append((r_ohm, [c[k] - sum(a * b for a, b in zip(cprime[k][n_dyn:], v_s))
+                                       for k in range(n_dyn)]))
+
+    def decay(k, f_hz):
+        """模 k 经全部 port 的能量衰减率 Γ (1/s): Norton ωC_κR ≪ 1, Γ = ω²·ΣC_kp²·R / C_eff。"""
+        tot = sum((c[k] * _F_PER_FF) ** 2 * r_ohm for r_ohm, c in port_modes)
         return (2.0 * math.pi * f_hz) ** 2 * tot * cinv[k][k]
 
     qubit_results: list[QubitResult] = []
