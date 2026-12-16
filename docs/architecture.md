@@ -186,7 +186,7 @@ gates:                     # meta 文件里有 gates: 时
   - {name, kind: x_drag, t_gate_ns, levels, qubit, f01_GHz, anharmonicity_MHz, error, leakage, gaussian_error,
      amp, drag_beta, beta_first_order, lambda1, detuning_MHz[, drag_gamma, drag_start][, max_error, pass]}
   - {name, kind: cr, t_gate_ns, levels, control, target, ramp_ns, error, leakage, zz_static_MHz, detuning_MHz,
-     drive_MHz, drive_first_order_MHz, coupling_J_MHz[, max_error, pass]}
+     drive_MHz, drive_first_order_MHz, drive_detuning_MHz, coupling_J_MHz[, max_error, pass]}
 ```
 
 `build()` 的返回值是一个字典，包含上述文件的路径。键有 `gds`、`gds_png`、`mesh`、`config`、`manifest`，视情况还有 `layout`、`blocks`、`capacitance`、`results`。另有一项 `circuit_model`，是 meta 文件里的电路条目与版图自动生成的条目合并后的结果。

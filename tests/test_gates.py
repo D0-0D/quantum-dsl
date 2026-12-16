@@ -7,7 +7,7 @@
   多泄漏通道 (Fig. 7 / 8, 含 Eq. 5.18 / 5.28 排印错误的证据)。逐图复现 = ``tools/gambetta2011.py`` (另一套积分器);
 * SuperGrad transmon 谱 = circuit_model 的电荷基精确能级; J = 8β√(E_Ca E_Cb) 的静态 ZZ = 二阶微扰闭式;
 * 相互作用绘景 (模块) = SuperGrad 自己的实验室系 ``Evolve`` (同一 CR 脉冲); 步数加倍门误差不变;
-* transmon 上标定后: DRAG 比高斯好一个量级以上、β 落在一阶最优 λ₁/2 附近; CR 幅度在一阶闭式附近。
+* transmon 上标定后: DRAG 比高斯好一个量级以上、β 落在一阶最优 λ₁/2 附近; CR 幅度在一阶闭式附近, 驱动频率一起标定。
 """
 from __future__ import annotations
 
@@ -230,15 +230,15 @@ def test_hybridized_pair_is_rejected():
 
 def test_cr_gate_calibrates_to_cnot_equivalent():
     """契约「门仿真」: Q1 (4.8) 控制 → Q2 (5.0) 目标, 240 ns 平顶 (20 ns cos 斜坡), 4 能级。
-    标定幅度后 1 − max_局域 F(ZX90) < 2e-4; 幅度在一阶闭式 (Magesan & Gambetta 2020) 的 1–1.6 倍;
+    标定幅度与驱动频率后 1 − max_局域 F(ZX90) < 1e-5 (只标定幅度时是 8e-5); 幅度在一阶闭式 (Magesan & Gambetta 2020) 的 0.7–1.6 倍;
     静态 ZZ = 缀饰谱 (这对比特 +2.66 MHz); 未知比特名 raise。"""
     from quantum_dsl import QuantumDslError, simulate_gates
 
     spec = {"name": "CX", "kind": "cr", "control": "Q1", "target": "Q2", "t_gate_ns": 240.0, "ramp_ns": 20.0,
             "levels": 4}
     r = simulate_gates(PAIR, [spec])[0]
-    assert r["error"] < 2e-4 and 0 < r["leakage"] <= r["error"]
-    assert 1.0 < r["drive_MHz"] / r["drive_first_order_MHz"] < 1.6
+    assert r["error"] < 1e-5 and 0 < r["leakage"] <= r["error"]
+    assert 0.7 < r["drive_MHz"] / r["drive_first_order_MHz"] < 1.6 and abs(r["drive_detuning_MHz"]) < 500 / 240
     assert r["zz_static_MHz"] == pytest.approx(2.66, abs=0.05)
     assert r["detuning_MHz"] == pytest.approx(-200.6, abs=0.5)
     assert r["coupling_J_MHz"] == pytest.approx(8e3 * PAIR["couplings"][0]["beta"]

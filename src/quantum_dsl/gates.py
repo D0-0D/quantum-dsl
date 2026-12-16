@@ -18,10 +18,10 @@
   opt-in ``drag_gamma: true``: 再放开时变失谐 γ (δ = δ₀ + γΩ_G²/Δ, App. B 相位斜坡) + 论文一阶解多起点 (``_drag_starts``)。
   同法标定 β ≡ 0 给高斯基线 (DRAG 的收益 = 两者之比)。F = 计算子空间平均门保真度含泄漏 (Pedersen 2007; d = 2 时
   = 论文 Eq. 3.4 的六轴态平均, 测试逐位对过), 在驱动系里比, **不给**虚 Z 补偿 (论文口径: 相位误差算误差)。
-* **CR 门** (Rigetti & Devoret 2010; Chow 2011): 控制比特上平顶 cos 斜坡脉冲, 频率 = 目标比特缀饰频率;
+* **CR 门** (Rigetti & Devoret 2010; Chow 2011): 控制比特上平顶 cos 斜坡脉冲, 频率 = 目标比特缀饰频率 − δ;
   误差 = 1 − max_{前后任意单比特旋转} F(ZX90) (SuperGrad ``compute_fidelity_with_1q_rotation_axis``, arbit_single;
-  ZX90 与 CNOT 局域等价) —— 即假定单比特门理想。驱动相位 / 小失谐只是目标比特的局域系变换, 被补偿吸收,
-  所以只标定幅度 (有界一维搜索, 区间只含 ZX 角 π/4 那一瓣); 初值 = 一阶闭式
+  ZX90 与 CNOT 局域等价) —— 即假定单比特门理想。驱动相位只是目标比特的局域系变换, 被补偿吸收;
+  失谐 δ 不是 (控制比特 |0⟩ / |1⟩ 时目标比特的两个转动同时变, 相对转动也变), 所以标定幅度与 δ (``_cr``)。幅度初值 = 一阶闭式
   ``c_ZX = −(gΩ/2)·α_c/(Δ(Δ+α_c))`` (H ⊃ c_ZX·Z⊗X, g = J·n₀₁·n₀₁; Magesan & Gambetta PRA 101, 052308 (2020))。
 
 ponytail: 只演化门涉及的比特 (旁观比特 / 读出腔不进), 无退相干; 要加时往 ``_dressed`` 的 SCGraph 里加节点 / 改 mesolve。
@@ -39,6 +39,7 @@ __all__ = ["GATE_KINDS", "simulate_gates"]
 
 GATE_KINDS = ("x_drag", "cr")
 STEPS_PER_NS = 50          # 相互作用绘景中点步数; 测试锚了步数加倍时门误差的变化
+COARSE_STEPS_PER_NS = 10   # CR 标定扫驱动频率时用, 只用来挑谷; 报的误差都用 STEPS_PER_NS
 _TWO_PI = 2.0 * math.pi
 
 
@@ -99,7 +100,7 @@ def _dressed(qubits, j_ghz: float, levels: int):
     return lam - lam[0], ns
 
 
-def _propagate(lam, drive, eps, w_d: float, t_ns: float):
+def _propagate(lam, drive, eps, w_d: float, t_ns: float, steps_per_ns=None):
     """U_I(T): 对 diag(Λ) 的相互作用绘景, ``i dU/dt = E(t)·e^{iΛt} N e^{−iΛt} U``, 驱动 ``E(t) = Re[ε(t)·e^{−iω_d t}]``
     (ε = 慢复包络)。SuperGrad ode_expm 每步取**步内平均**的 H_I: 包络取中点, 快相位 e^{iνt} 精确积分 (× sinc(ν·dt/2))
     —— 一阶 Magnus + 振荡项精确求积, 仍是厄米。只在中点取样相位的话, 2ω_d … 4ω_d 的反旋转项要逐周期分辨
@@ -107,7 +108,7 @@ def _propagate(lam, drive, eps, w_d: float, t_ns: float):
     import jax.numpy as jnp
     from supergrad.time_evolution.ode import ode_expm
 
-    steps = max(int(round(t_ns * STEPS_PER_NS)), 1)
+    steps = max(int(round(t_ns * (steps_per_ns or STEPS_PER_NS))), 1)
     dt = t_ns / steps
     dl = jnp.asarray(lam[:, None] - lam[None, :])
     lo, hi = dl - w_d, dl + w_d                       # ε 项 / ε* 项的相位频率 (w_d 可以是被求导的量)
@@ -232,7 +233,7 @@ def _cr(spec: dict, qc: dict, qt: dict, beta: float) -> dict:
     import jax
     import jax.numpy as jnp
     import numpy as np
-    from scipy.optimize import minimize_scalar
+    from scipy.optimize import minimize, minimize_scalar
     from supergrad.utils.fidelity import compute_fidelity_with_1q_rotation_axis
 
     d = spec["levels"]
@@ -257,25 +258,45 @@ def _cr(spec: dict, qc: dict, qt: dict, beta: float) -> dict:
         up, down = (1 - jnp.cos(jnp.pi * t / ramp)) / 2, (1 - jnp.cos(jnp.pi * (t_g - t) / ramp)) / 2
         return jnp.where(t < ramp, up, jnp.where(t > t_g - ramp, down, 1.0))
 
-    @jax.jit
-    def block(amp):
-        m = _propagate(lam, n_c, lambda t: amp * envelope(t), w_t, t_g)[jnp.ix_(comp, comp)]
+    def block(x, steps_per_ns=None):                      # x = (幅度 / amp0, δ·t_g)
+        m = _propagate(lam, n_c, lambda t: x[0] * amp0 * envelope(t), w_t - x[1] / t_g, t_g,
+                       steps_per_ns)[jnp.ix_(comp, comp)]
         return jnp.exp(-1j * resid * t_g)[:, None] * m
 
-    best = jax.jit(lambda m: compute_fidelity_with_1q_rotation_axis(
-        zx90, m, opt_method="lbfgs", compensation_option="arbit_single")[0])
-    lo, hi = 0.4 * amp0, 2.2 * amp0          # ZX 角 π/4 那一瓣; 0 与 2×、3× 处是局域 / 另一个 CNOT 等价点
-    res = minimize_scalar(lambda a: float(1 - best(block(a))), bounds=(lo, hi), method="bounded",
-                          options={"xatol": 1e-5 * amp0})
-    if not lo * 1.01 < res.x < hi * 0.99:
-        warnings.warn(f"gates: CR {spec['name']!r} amplitude calibration ended on its search bound "
-                      f"({res.x / amp0:.2f}× the first-order estimate) — the ZX90 lobe is outside "
-                      f"[0.4, 2.2]× first order; the reported error is not a calibrated optimum", stacklevel=3)
-    m = np.asarray(block(res.x))
+    def infidelity(x, steps_per_ns=None):
+        return 1 - compute_fidelity_with_1q_rotation_axis(
+            zx90, block(x, steps_per_ns), opt_method="lbfgs", compensation_option="arbit_single")[0]
+
+    # 误差在 (幅度, δ) 平面上有一两个谷, 谷间隔着泄漏的振荡, 只从 δ = 0 或粗扫最低的一点下降会漏掉更低的谷。粗步长: 扫 δ (每点只调幅度),
+    # 从最好的 4 点各自细调; 再用正式步长从最低的那个收尾。幅度区间只含 ZX 角 π/4 那一瓣 (0 与 2×、3× 处是局域 / 另一个 CNOT 等价点)。
+    (lo, hi), top = (0.4, 2.2), math.pi                   # |δ| ≤ 1/(2·t_g)
+
+    def descend(f, start, da, dy, tol):
+        a, y = start
+        return minimize(lambda x: math.log10(max(float(f(jnp.asarray(x))), 1e-16)), start, method="Nelder-Mead",
+                        bounds=[(lo, hi), (-top, top)],
+                        options={"initial_simplex": [[a, y], [a * (1 - da), y], [a, y - math.copysign(dy, y)]],
+                                 "xatol": tol, "fatol": 10 * tol, "maxfev": 100})
+
+    rough = jax.jit(lambda x: infidelity(x, COARSE_STEPS_PER_NS))
+    grid = []
+    for y in np.linspace(-top, top, 9):
+        r = minimize_scalar(lambda a: float(rough(jnp.array([a, y]))), bounds=(lo, hi), method="bounded",
+                            options={"xatol": 1e-3})
+        grid.append((r.fun, (float(r.x), float(y))))
+    best = min((descend(rough, x, 0.03, 0.4, 3e-3) for _, x in sorted(grid)[:4]), key=lambda r: r.fun)
+    res = descend(jax.jit(infidelity), best.x, 0.005, 0.05, 1e-3)
+    ratio, y = res.x
+    if not (lo * 1.01 < ratio < hi * 0.99 and abs(y) < top * 0.99):
+        warnings.warn(f"gates: CR {spec['name']!r} calibration ended on its search bound (amplitude {ratio:.2f}× the "
+                      f"first-order estimate in [{lo}, {hi}], drive detuning {y / _TWO_PI / t_g * 1e3:+.2f} MHz in "
+                      f"±{500 / t_g:.2f}) — the reported error is not a calibrated optimum", stacklevel=3)
+    m = np.asarray(block(jnp.asarray(res.x)))
     return {"control": spec["control"], "target": spec["target"], "ramp_ns": ramp,
-            "error": float(res.fun), "leakage": 1 - float(np.trace(m.conj().T @ m).real) / 4,
+            "error": 10.0 ** res.fun, "leakage": 1 - float(np.trace(m.conj().T @ m).real) / 4,
             "zz_static_MHz": zz / _TWO_PI * 1e3, "detuning_MHz": delta / _TWO_PI * 1e3,
-            "drive_MHz": res.x * abs(n_c[0, d]) / _TWO_PI * 1e3, "drive_first_order_MHz": omega0 / _TWO_PI * 1e3,
+            "drive_MHz": ratio * omega0 / _TWO_PI * 1e3, "drive_first_order_MHz": omega0 / _TWO_PI * 1e3,
+            "drive_detuning_MHz": y / _TWO_PI / t_g * 1e3,   # (ω_t − ω_d)/2π, 与 X 门的 δ₀ 同号
             "coupling_J_MHz": j_ghz * 1e3}
 
 
