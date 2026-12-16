@@ -18,7 +18,12 @@
 
 冻结图 5(b) 紫线的最优系数, 只换积分方法和步数重新求误差: 四阶 Magnus, 中点法, SuperGrad 的 sesolve (也是
 中点法), SciPy 的 DOP853。
-结果写到 build/gambetta2011/fig5_check.json。"""
+结果写到 build/gambetta2011/fig5_check.json。
+
+    python tools/reproduce_fig5.py --fig3     # 几秒
+
+论文图 3 的五条线 (解析脉冲, 不优化; M 绿 = 式 4.42)。正文的 lambda 对得上黑、红、绿、紫四条; 蓝线要用
+1, 2, sqrt6, sqrt8。检查两者与论文的 log10 之差小于 0.001。结果写到 build/gambetta2011/fig3_rerun.json。"""
 from __future__ import annotations
 
 import json
@@ -42,7 +47,13 @@ TEXT = "--text" in sys.argv
 LAM = [1, 2**.5, 3**.5, 2] if TEXT else [1, 2**.5, 2, 6**.5]
 J = np.arange(5)
 DRIVE = np.diag(LAM, 1) + np.diag(LAM, -1)
-SYSTEM = P.system(np.diag(P.D2*J*(J-1)/2), DRIVE, np.diag(J), [0, 1])
+
+
+def oscillator(lam):
+    return P.system(np.diag(P.D2*J*(J-1)/2), np.diag(lam, 1) + np.diag(lam, -1), np.diag(J), [0, 1])
+
+
+SYSTEM = oscillator(LAM)
 X = np.array([[0, 1], [1, 0]])
 SIGMA = [i/10 for i in range(1, 16)]
 ZERO = dict(a=1., b=0., g=0., d0=0.)
@@ -63,6 +74,15 @@ PAPER = {
     "bZ": [-0.5263, -0.7561, -1.1964, -1.8692, -3.1384, -3.8213, -3.5227, -4.0324, -3.9997, -4.5596, -4.6307, -4.5596, -4.6794, -4.8653, -4.9603],
     "bY": [NAN, NAN, -1.5540, -2.7932, -4.1825, -4.5516, -4.6363, -6.1293, -7.2512, -7.4192, -7.0908, -8.3891, -8.2597, -7.9317, -8.9426],
     "bO": [-0.5682, -1.0024, -1.7599, -3.4038, -4.5708, -6.4610, -4.8909, -5.9038, -4.6853, -6.7080, -5.2780, -6.0164, -7.2779, -6.5400, -6.5232],
+}
+
+# 论文图 3, sigma = 0.1 ... 2.5
+PAPER3 = {
+    "G": [-0.0838, -0.1351, -0.3751, -0.7158, -0.9935, -1.1498, -1.2715, -1.3847, -1.4839, -1.5739, -1.6555, -1.7300, -1.7990, -1.8626, -1.9221, -1.9780, -2.0303, -2.0796, -2.1263, -2.1708, -2.2129, -2.2533, -2.2918, -2.3286, -2.3642],
+    "Z": [-0.4491, -0.7276, -1.1469, -1.8016, -2.4934, -2.7735, -3.0866, -3.3990, -3.5611, -3.7321, -3.8959, -4.0520, -4.1935, -4.3176, -4.4420, -4.5509, -4.6576, -4.7577, -4.8494, -4.9411, -5.0241, -5.1057, -5.1833, -5.2559, -5.3285],
+    "Y": [NAN, NAN, -1.1459, -1.7627, -2.6901, -3.5703, -3.6540, -3.8935, -4.1280, -4.3312, -4.4933, -4.6445, -4.7897, -4.9133, -5.0394, -5.1490, -5.2554, -5.3568, -5.4483, -5.5407, -5.6237, -5.7052, -5.7836, -5.8559, -5.9290],
+    "M": [-0.2278, -0.4920, -1.0828, -1.6594, -2.2410, -2.7977, -3.2461, -3.5514, -3.7711, -3.9540, -4.1168, -4.2656, -4.4026, -4.5298, -4.6484, -4.7594, -4.8640, -4.9627, -5.0561, -5.1446, -5.2291, -5.3094, -5.3863, -5.4601, -5.5308],
+    "O": [-0.2868, -0.7162, -1.1609, -1.7578, -2.6054, -3.7524, -4.1928, -4.4647, -4.8891, -5.2811, -5.4253, -5.5417, -5.6980, -5.8056, -5.9464, -6.0476, -6.1538, -6.2610, -6.3430, -6.4439, -6.5211, -6.6038, -6.6849, -6.7519, -6.8303],
 }
 
 
@@ -189,6 +209,20 @@ def check():
         print("%4.1f  %12.5e  %12.5e  %12.5e  %12.5e" % row)
 
 
+def fig3():
+    sigma = [i/10 for i in range(1, 26)]
+    pulse = {k: {**ZERO, **v} for k, v in P.first_order(2**.5).items()}
+    curve = lambda lam, k: [float(sum(residual(P.total(P.propagate(oscillator(lam), pulse[k], 4*s)))**2)) for s in sigma]
+    text, blue = [1, 2**.5, 3**.5, 2], [1, 2, 6**.5, 8**.5]
+    out = {"sigma": sigma, "paper_log10": PAPER3, "text": {k: curve(text, k) for k in "GZYMO"}, "blue": curve(blue, "G")}
+    P.OUT.mkdir(parents=True, exist_ok=True)
+    (P.OUT/"fig3_rerun.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    gap = {k: float(np.nanmax(np.abs(np.log10(v) - PAPER3[k[0]]))) for k, v in {**out["text"], "G (1, 2, sqrt6, sqrt8)": out["blue"]}.items()}
+    for k, v in gap.items():
+        print(f"图 3 {k}: log10 最多相差 {v:.4f}")
+    assert max(v for k, v in gap.items() if k != "G") < 1e-3
+
+
 def main():
     with ProcessPoolExecutor(min(len(SIGMA), os.cpu_count()), mp_context=multiprocessing.get_context("spawn")) as ex:
         rows = list(ex.map(run, SIGMA))
@@ -211,4 +245,4 @@ def main():
 
 
 if __name__ == "__main__":
-    check() if "--check" in sys.argv else main()
+    (fig3 if "--fig3" in sys.argv else check if "--check" in sys.argv else main)()
