@@ -39,6 +39,7 @@ __all__ = ["GATE_KINDS", "simulate_gates"]
 
 GATE_KINDS = ("x_drag", "cr")
 STEPS_PER_NS = 50          # 相互作用绘景中点步数; 测试锚了步数加倍时门误差的变化
+MIN_OVERLAP = 0.75         # 缀饰计算态与同名裸态的最小重叠
 COARSE_STEPS_PER_NS = 10   # CR 标定扫驱动频率时用, 只用来挑谷; 报的误差都用 STEPS_PER_NS
 _TWO_PI = 2.0 * math.pi
 
@@ -55,7 +56,7 @@ def _supergrad():
 def _dressed(qubits, j_ghz: float, levels: int):
     """SuperGrad 静态系统: ``qubits = [(节点名, E_C GHz, E_J GHz)]`` (+ 两个时的耦合 J GHz) →
     (Λ rad/ns 以基态为零, [各比特 n 算符 (缀饰基)])。缀饰态按裸积基标签排 (节点按名字排序, 调用方用 'c' < 't');
-    两比特杂化太强、标不出 |01⟩ / |10⟩ 时 raise。"""
+    两比特杂化太强、计算态没有明确定义时 raise (``MIN_OVERLAP``)。"""
     import jax.numpy as jnp
     import numpy as np
     from supergrad.helper import Helper
@@ -80,23 +81,22 @@ def _dressed(qubits, j_ghz: float, levels: int):
             u = hs.compute_transform_matrix()            # 积基 → 缀饰本征基
             lam = jnp.real(jnp.diag(u.conj().T @ hs.idling_hamiltonian_in_prod_basis().full() @ u))
             return lam, [u.conj().T @ identity_wrap(hs[name].n_operator, hs.subsystem_list).full() @ u
-                         for name, _, _ in qubits]
+                         for name, _, _ in qubits], jnp.abs(jnp.diag(u)) ** 2
 
     st = Static()
     st.graph, st.share_params, st.unify_coupling = graph, False, False
-    lam, ns = st.matrices(st.all_params)
+    lam, ns, overlap = st.matrices(st.all_params)
     lam, ns = np.asarray(lam), [np.asarray(n) for n in ns]
     if len(qubits) == 2:
-        # 近共振时 |01⟩ / |10⟩ 强杂化, 下标 1 / levels 不再对应确定的比特状态。mix = 一个比特的 n 把 |00⟩ 连到另一比特
-        # 激发态的份额; 两个比特算出来差几个百分点, 取小的, 结果与控制 / 目标的次序无关。
-        (a, b), d = ns, levels
-        mix = min(abs(a[0, 1] / a[0, d]), abs(b[0, d] / b[0, 1]))
-        if not mix < 0.1:
+        # 计算态与同名裸态的重叠 |⟨裸|缀饰⟩|²: |01⟩ / |10⟩ 近共振, 或 |11⟩ 撞上 |02⟩ / |20⟩ 时掉到 1/2 附近, 标号就没有意义了
+        worst, label = min((float(overlap[k]), s) for k, s in zip((0, 1, levels, levels + 1), ("00", "01", "10", "11")))
+        if not worst >= MIN_OVERLAP:
             raise QuantumDslError(
-                f"gates: dressed states cannot be labelled |01>, |10> — charge matrix-element ratio {1 / mix:.3g} "
-                f"(needs > 10), dressed f01 difference {abs(lam[d] - lam[1]) / _TWO_PI * 1e3:.4g} MHz at "
-                f"J = {j_ghz * 1e3:.4g} MHz, (name, E_C GHz, E_J GHz) = {qubits}; move the two f01 apart (E_J) "
-                f"or weaken the coupling")
+                f"gates: dressed |{label}> keeps only {worst:.3g} of the bare state (needs >= {MIN_OVERLAP}) — the "
+                f"computational states are not well defined; dressed f01 difference "
+                f"{abs(lam[levels] - lam[1]) / _TWO_PI * 1e3:.4g} MHz at J = {j_ghz * 1e3:.4g} MHz, (name, E_C GHz, "
+                f"E_J GHz) = {qubits}; move the two f01 away from each other and from the other qubit's f12, or "
+                f"weaken the coupling")
     return lam - lam[0], ns
 
 

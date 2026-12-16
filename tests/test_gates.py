@@ -210,12 +210,13 @@ def test_long_drag_gate_reaches_family_optimum(monkeypatch):
 
 
 def test_hybridized_pair_is_rejected():
-    """契约「门仿真」: 两比特近共振 (E_J 15.0 / 14.99 GHz, J = 10 MHz) 时 |01⟩ / |10⟩ 标不出来 → raise, 不报门误差。
-    例子 xmon_pair 的原版 (比值 10.3, 紧挨着阈值 10) 两个次序都通过, 它的 J 加倍 (5.3) 时 raise。"""
+    """契约「门仿真」: 计算态与裸态的重叠低于 0.75 时 raise, 不报门误差 —— |01⟩ / |10⟩ 近共振 (E_J 15.0 / 14.99 GHz, J = 10 MHz,
+    0.535), 或 |11⟩ 撞上 |02⟩ (PAIR 的 Q2 调到 E_J = 15.70 GHz, 0.551)。例子 xmon_pair (0.825) 两个次序都通过, J 大一成 (换网格的
+    幅度) 也通过, J 加倍 (0.708) 时 raise。参考值 = 独立的电荷基对角化 (numpy)。"""
     from quantum_dsl import QuantumDslError, simulate_gates
     from quantum_dsl.gates import _dressed
 
-    with pytest.raises(QuantumDslError, match=r"cannot be labelled .* ratio 1\.0\d .*J = 10 MHz"):
+    with pytest.raises(QuantumDslError, match=r"\|(01|10)> keeps only 0\.535 .*J = 10 MHz"):
         simulate_gates({"qubits": [{"name": "A", "E_C_GHz": 0.25, "E_J_GHz": 15.0},
                                    {"name": "B", "E_C_GHz": 0.25, "E_J_GHz": 14.99}],
                         "couplings": [{"qubit_a": "A", "qubit_b": "B", "beta": 0.005}]},
@@ -223,9 +224,13 @@ def test_hybridized_pair_is_rejected():
                          "ramp_ns": 20.0, "levels": 3}])
     q1, q2, j = (0.19960663, 12.0), (0.19994325, 13.0), 0.01380766
     for c, t in ((q1, q2), (q2, q1)):
-        _dressed([("c", *c), ("t", *t)], j, 3)
-        with pytest.raises(QuantumDslError, match="ratio 5.28"):
-            _dressed([("c", *c), ("t", *t)], 2 * j, 3)
+        _dressed([("c", *c), ("t", *t)], 1.1 * j, 5)
+        with pytest.raises(QuantumDslError, match=r"\|11> keeps only 0\.708"):
+            _dressed([("c", *c), ("t", *t)], 2 * j, 5)
+    with pytest.raises(QuantumDslError, match=r"\|11> keeps only 0\.55"):
+        simulate_gates({**PAIR, "qubits": [PAIR["qubits"][0], {**PAIR["qubits"][1], "E_J_GHz": 15.70}]},
+                       [{"name": "CX", "kind": "cr", "control": "Q1", "target": "Q2", "t_gate_ns": 240.0,
+                         "ramp_ns": 20.0, "levels": 5}])
 
 
 def test_cr_gate_calibrates_to_cnot_equivalent():
