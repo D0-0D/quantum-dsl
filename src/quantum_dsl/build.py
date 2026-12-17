@@ -193,10 +193,9 @@ def _merge(meta_items: list, generated: list, what: str) -> list:
 
 def _resonators_from(subsystems) -> list:
     """版图的波长定长路由 → resonator 条目: name = 路由步骤名, net = 路由的 net, Z0 = 截面自洽集,
-    f_r = **画出那条线**的裸频率 = 目标 f_r × 总长 / 画长 (两端等效长度 leq 是设计侧的负载猜测,
-    逆电容里的耦合互容会把它负载回去 —— 负载后 f_r 与目标之差就是在验 leq)。"""
-    return [{"name": s["route"], "net": s["name"], "mode": s["mode"], "Z0": s["z0_ohm"],
-             "f_r": s["f_r_hz"] * s["length_total_um"] / s["length_drawn_um"]}
+    f_r = 画出的线加两端等效长度 (= 总长) 的裸频率, 即 ``length:`` 给的目标。等效长度 leq 只代表端部焊盘的**对地**电容:
+    ``drawn: full`` 用 C_r 换掉整条导体的 FEM 对地电容, 焊盘那份要靠它补回; 到比特和馈线的互容由逆电容计入。"""
+    return [{"name": s["route"], "net": s["name"], "mode": s["mode"], "Z0": s["z0_ohm"], "f_r": s["f_r_hz"]}
             for s in subsystems if s.get("kind") == "cpw_resonator" and "z0_ohm" in s]
 
 

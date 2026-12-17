@@ -357,7 +357,11 @@ def test_feedline_port_gives_kappa_and_port_t1(tmp_path, monkeypatch):
     mat = [[475.43, -0.006, -23.22], [-0.006, 96.80, -4.27], [-23.22, -4.27, 2082.19]]   # 行序 FL, Q1, R1
     _fake_palace(monkeypatch, lambda run: mat)
     m = load_meta(EXAMPLES / "xmon_feedline.meta.yaml")
-    (res,) = _resonators_from(compile_layout(m).subsystems)
+    (sub,) = [x for x in compile_layout(m).subsystems if x.get("kind") == "cpw_resonator"]
+    (res,) = _resonators_from([sub])
+    pads = (200 + 28) + (0.64 * 120 + 0.22 * 20 - 15)            # 两端焊盘对地电容的等效长度: 画短这么多, 裸频率仍是 7 GHz
+    assert sub["equiv_length_um"] == pytest.approx(pads) and res["f_r"] == pytest.approx(7e9)
+    assert sub["length_drawn_um"] == pytest.approx(sub["length_total_um"] - pads)
     assert (res["name"], res["net"], res["mode"]) == ("R1", "R1", "half_wave") and res["f_r"] == pytest.approx(7e9)
     ref = solve_circuit_model(("FL", "Q1", "R1"), mat,
                               [{"name": "Q1", "islands": ["Q1"], "E_J": 12.2e9 * 6.62607015e-34}],

@@ -19,4 +19,7 @@ If (ro != 0)
   _k = news; Rectangle(_k) = { _rx0 - gap, -ro_pad_h/2 - gap, 0, ro_pad_w + 2*gap, ro_pad_h + 2*gap };
   ro_pocket() = { _k };
   ro_x = _rx0 + ro_pad_w;                                            // 端口: 桨外沿中点, 外法向 +x
+  // 桨对地电容 (不含到岛的互容) 的等效 CPW 长度 = C_gnd/c'。静电有限元与三维矩量法一致到 4 %, ro_gap 5–60、ro_pad_h 80–160 µm。
+  // ponytail: 只对默认的 ro_pad_w 20 / gap 32 与 10/6 µm CPW 截面标定, 改了这些尺寸要重算。
+  ro_leq = 0.64*ro_pad_h + 0.22*ro_gap - 15;
 EndIf

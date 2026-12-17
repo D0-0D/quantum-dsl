@@ -8,4 +8,4 @@ etch:
   - {faces: moat(), layer: metal}
   - {faces: ro_pocket(), layer: metal, if: ro}
 junction: {a: island, b: ground, x1: jj_x1, y1: jj_y1, x2: jj_x2, y2: jj_y2, width: jj_w, layer: jj}
-ports: {RO: {x: ro_x, y: 0, a: 0, w: ro_w, if: ro}}               # 端面中点 (局部), 外法向 rad, 宽 = CPW 宽
+ports: {RO: {x: ro_x, y: 0, a: 0, w: ro_w, leq: ro_leq, if: ro}}               # 端面中点 (局部), 外法向 rad, 宽 = CPW 宽

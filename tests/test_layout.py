@@ -65,7 +65,7 @@ def test_xmon_readout_layout_mixes_template_handwritten_and_route(tmp_path):
     """契约「版图编排」: xmon 模板 (岛 + moat 蚀刻 + 结 → circuit_model.qubits 自动生成 + 读出桨外挂面) + 手写
     发射焊盘 (.geo 自打名, 声明端口/蚀刻) + 定长蛇形路由 (λ/4 @ 7 GHz, 宽度继承端口) + ground: sheet。
     (a) 路由 net = 唯一岛端 F0: 桨、蛇形、焊盘三组面同 component; (b) 记账长度 = cpw.guided_wavelength 的
-    λ_g/4, GDS 中心导体面积 = w·L (圆弧采样 ≲1e-4); (c) 地是带孔面 (面积 < 外接矩形); (d) 网格标签 = 两个 net。"""
+    λ_g/4 减桨的等效长度, GDS 中心导体面积 = w·L (圆弧采样 ≲1e-4); (c) 地是带孔面 (面积 < 外接矩形); (d) 网格标签 = 两个 net。"""
     import gdstk
 
     from quantum_dsl import build_gds, build_mesh, compile_layout, guided_wavelength, load_geo, load_meta
@@ -76,7 +76,7 @@ def test_xmon_readout_layout_mixes_template_handwritten_and_route(tmp_path):
     (sub,) = lay.subsystems
     lam_um = guided_wavelength(7e9, 10e-6, 6e-6, 500e-6, 200e-9).lambda_g * 1e6
     assert sub["name"] == "F0" and sub["route"] == "R1"
-    assert sub["length_drawn_um"] == pytest.approx(lam_um / 4, rel=1e-9)
+    assert sub["length_drawn_um"] + sub["equiv_length_um"] == pytest.approx(lam_um / 4, rel=1e-9)   # 桨端的对地电容折成等效长度
     assert {p.name for p in load_geo(lay).physicals} == {
         "metal::m1::Q1::island", "metal::m1::F0::RO", "metal::m1::F0::cpw",
         "metal::m1::F0::launch", "jj::jj::Q1::jj", "ground::m1::GND::sheet"}
@@ -86,7 +86,7 @@ def test_xmon_readout_layout_mixes_template_handwritten_and_route(tmp_path):
     ground, cpw = polys[0], polys[1]
     (x0, y0), (x1, y1) = ground.bounding_box()
     assert ground.area() < (x1 - x0) * (y1 - y0) * 0.95            # 带孔
-    assert cpw.area() == pytest.approx(10.0 * lam_um / 4, rel=2e-4)
+    assert cpw.area() == pytest.approx(10.0 * sub["length_drawn_um"], rel=2e-4)
     assert {p.layer for p in polys} == {1, 20}
 
     mesh = build_mesh(lay, m, tmp_path / "x.msh")

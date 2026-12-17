@@ -32,7 +32,7 @@
   ``(C_r, L_r) = resonator_lumped_lc(f_bare, Z0, mode)``, 网格里画的是整条线 (``drawn: full``) 时
   **用 C_r 换掉该 net 的 FEM 对地电容** (互容全留), 只画耦合爪 (``drawn: claw``) 时 C_r 叠加。
   腔与 qubit 同进逆电容 → 负载后 f_r = f_bare·√(C_r/C_eff)、g_qr 与 q–q 同式 (β 同口径)、
-  χ = dispersive_shift_hz (精确 f01/f12)、κ/2π、Purcell ``Γ_P = κ·(g/Δ)²`` (Sete 2015 Eq. 2, 单模)。
+  χ = dispersive_shift_hz (精确能级与矩阵元)、κ/2π、Purcell = purcell_rate (传输线的传递阻抗, 近共振时 = κ(g/Δ)²)。
 * **精确 transmon 能级** (Koch 2007 Eq. 2.1): 电荷基 (2N+1) 三对角 ``4E_C n² − E_J/2 (|n⟩⟨n+1| + h.c.)``,
   n_g = 0, N = 30 → ``f01_exact`` / ``α_exact`` (α = −E_C 只是领头阶, E_J/E_C = 50 时精确值 −1.15 E_C)。
   渐近字段 ``f01_GHz`` / ``anharmonicity_MHz`` 是契约 golden, 不改; g 仍钉渐近 f01 支。
@@ -53,7 +53,7 @@ from .errors import QuantumDslError
 __all__ = [
     "ELEM_CHARGE", "H_PLANCK", "HBAR", "FLUX_QUANTUM_REDUCED",
     "QubitResult", "CouplingResult", "ResonatorResult", "ReadoutResult", "CircuitModelResult",
-    "solve_circuit_model", "resonator_lumped_lc", "dispersive_shift_hz", "transmon_levels_hz",
+    "solve_circuit_model", "resonator_lumped_lc", "dispersive_shift_hz", "purcell_rate", "transmon_levels_hz",
     "transmon_from_spectrum", "static_zz_hz",
 ]
 
@@ -117,8 +117,8 @@ class ResonatorResult:
 
 @dataclass(frozen=True)
 class ReadoutResult:
-    """qubit–腔对: g 与 q–q 同式 (渐近 f01 支), χ = 单边 cavity pull (Zhu 非 RWA 三能级, 精确 f01/f12),
-    Purcell = 单模 κ(g/Δ)²。"""
+    """qubit–腔对: g 与 q–q 同式 (渐近 f01 支), χ = 单边 cavity pull (非 RWA 二阶, 精确能级与矩阵元),
+    Purcell 见 ``purcell_rate``。"""
 
     qubit: str
     resonator: str
@@ -244,33 +244,39 @@ def resonator_lumped_lc(f_res_hz: float, z0_ohm: float,
     return c_r, l_r
 
 
-def dispersive_shift_hz(g_hz: float, f_res_hz: float,
-                        f01_hz: float, f12_hz: float) -> float:
-    """色散位移 χ — **非 RWA 三能级二阶微扰** (Zhu et al. arXiv:1210.1605
-    Eq. (11)–(14) 取三能级; 含反旋转分母 1/(ω+ω_r))。
+def dispersive_shift_hz(g_hz: float, f_res_hz: float, e_c_joule: float, e_j_joule: float,
+                        levels: int = 8) -> float:
+    """色散位移 χ = (χ₁ − χ₀)/2 (Hz, 单边 cavity pull; 两态腔频差是 2χ) —— 非 RWA 二阶微扰:
 
-    ⚠ 引文注意: **不要**引成 Koch 2007 (3.9)/(3.10) — Koch 原式是 RWA 版
-    (无 ω+ω_r 项), qiskit-metal 源码注释就是这处误引的源头 (docs/physics.md §8)。
+        χ_j = −Σ_m 2·g_jm²·f_mj / (f_mj² − f_r²),   f_mj = (E_m − E_j)/h,  g_jm = g·n_jm/n₀₁
 
-        chi_0 = −2g²·f01/(f01² − f_r²)                      (|0⟩ 的 pull)
-        chi_1 = g²·(1/(f01−f_r) − 2/(f12−f_r)
-                    + 1/(f01+f_r) − 2/(f12+f_r))            (|1⟩ 的 pull)
-        χ = (chi_1 − chi_0)/2
+    能级与电荷矩阵元 n_jm 取电荷基精确值 (Zhu et al. arXiv:1210.1605 Eq. (11)–(14) 的求和式; Koch 2007 (3.9)/(3.10)
+    是 RWA 版, 没有反旋转项)。⚠ 不能取谐振子近似 n₁₂² = 2n₀₁²: χ 是两个相近大数之差, E_J/E_C = 50 时真值 1.88 倍,
+    f_r − f01 = 2.4 GHz 处 |χ| 因此会少算约 30%。``g_hz`` 是 0–1 跃迁的耦合; 适用于各 |f_mj − f_r| ≫ g_jm。"""
+    import numpy as np
 
-    返回的是 **单边 cavity pull** χ, 不是总劈裂 2χ (消费端要 2χ 自己乘 2)。
-    公式对频率一次齐次 (g²/ω), 喂 Hz 得 Hz, 无 2π 因子。
-    微扰式要求 |f01 − f_res| ≫ g; 精确共振时分母为零 → raise。
-    """
-    if f01_hz == f_res_hz or f12_hz == f_res_hz:
-        raise QuantumDslError(
-            f"dispersive shift: perturbative formula diverges on resonance "
-            f"(f01={f01_hz:.6g}, f12={f12_hz:.6g}, f_res={f_res_hz:.6g} Hz) — "
-            f"it needs |f01 - f_res| >> g; use numerical diagonalisation there")
-    g_sq = g_hz * g_hz
-    chi_0 = -2.0 * g_sq * f01_hz / (f01_hz ** 2 - f_res_hz ** 2)
-    chi_1 = g_sq * (1.0 / (f01_hz - f_res_hz) - 2.0 / (f12_hz - f_res_hz)
-                    + 1.0 / (f01_hz + f_res_hz) - 2.0 / (f12_hz + f_res_hz))
-    return (chi_1 - chi_0) / 2.0
+    h, n = _charge_h(e_c_joule, e_j_joule, 30)
+    e, v = np.linalg.eigh(h)
+    m = (v[:, :2].T * n) @ v[:, :levels]                         # n_jm, j = 0, 1
+    f = e[:levels] - e[:2, None]
+    near = np.abs(np.abs(f) - f_res_hz) < 1e-9 * f_res_hz
+    if (near & (np.abs(m) > 1e-9)).any():
+        raise QuantumDslError(f"dispersive shift: f_res={f_res_hz:.6g} Hz coincides with a qubit transition — the "
+                              f"perturbative formula diverges; it needs |f_mj - f_res| >> g")
+    pull = -(2.0 * (g_hz * m / m[0, 1]) ** 2 * f / (f * f - f_res_hz ** 2)).sum(axis=1)
+    return float(pull[1] - pull[0]) / 2.0
+
+
+def purcell_rate(kappa: float, g_hz: float, f01_hz: float, f_res_hz: float, mode: str) -> float:
+    """比特经读出腔的衰减率 Γ_P (单位同 ``kappa``): 传输线腔在比特频率处的传递阻抗, 不是只在近共振成立的 κ(g/Δ)²。
+
+    x = f01/f_r。集总 LC: κ(g/Δ)²·4x⁵/(1+x)²; 再乘传输线与等效 LC 的传递阻抗之比的平方 (全部模之和的闭式):
+    λ/2 (比特与馈线各在一个开路端) π(1−x²)/(2x·sin πx), λ/4 (两者同在开路端) π(1−x²)/(4x)·tan(πx/2)。x → 1 时回到
+    κ(g/Δ)² (Sete 2015 Eq. 2)。x = 0.67 时两种腔分别是它的 0.44 和 0.25 倍。"""
+    x = f01_hz / f_res_hz
+    line = (math.pi * (1 - x * x) / (2 * x * math.sin(math.pi * x)) if mode == "half_wave"
+            else math.pi * (1 - x * x) / (4 * x) * math.tan(math.pi * x / 2))
+    return kappa * (g_hz / (f01_hz - f_res_hz)) ** 2 * 4 * x ** 5 / (1 + x) ** 2 * line ** 2
 
 
 # ---------------------------------------------------------------------------
@@ -503,7 +509,7 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
                          [-c_sym[x][row_p] for x in range(n)]))
 
     # --- 无结导体 ③: resonators = TL 等效 LC; drawn: full 时 C_r 换掉 FEM 对地电容 --------------
-    res_parsed: list[tuple[str, str, int, float, float, float, float, float]] = []
+    res_parsed: list[tuple[str, str, int, float, float, float, float, float, str]] = []
     for rs in _entries(resonators, _RESONATOR_KEYS, "resonator"):
         name = rs["name"]
         unique_name(name, "resonator")
@@ -526,7 +532,7 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
                 f"resonator {name!r}: FEM ground capacitance of net {rs['net']!r} is {ratio:.3g}x the "
                 f"TL line capacitance 2*C_r — drawn: full assumes the whole line is in the mesh; if only "
                 f"the coupling claw is drawn, declare drawn: claw", stacklevel=2)
-        res_parsed.append((name, rs["net"], row_r, c_r, l_r, z0, f_bare, ratio))
+        res_parsed.append((name, rs["net"], row_r, c_r, l_r, z0, f_bare, ratio, rs["mode"]))
 
     node_idx: list[int] = []          # 子矩阵行 → Maxwell 行 (结岛按 junction 序, 再接腔)
     parsed: list[tuple[str, tuple[str, ...], float]] = []
@@ -601,7 +607,6 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
         return (2.0 * math.pi * f_hz) ** 2 * tot * cinv[k][k]
 
     qubit_results: list[QubitResult] = []
-    levels: list[tuple[float, float]] = []           # 精确 (f01, f12) Hz
     for k, (name, islands, e_j) in enumerate(parsed):
         cinv_kk = cinv[k][k]        # θ 列排最前, θθ 对角下标就是 k
         if cinv_kk <= 0:
@@ -618,7 +623,6 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
                 f"away from 0.5 Phi0 where E_J,eff -> 0)")
         c_sigma = 1.0 / cinv_kk                      # Farad
         f01_x, f12_x = transmon_levels_hz(e_c, e_j)
-        levels.append((f01_x, f12_x))
         gamma = decay(k, f01_x)
         qubit_results.append(QubitResult(
             name=name,
@@ -659,7 +663,7 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
 
     res_results: list[ResonatorResult] = []
     readout: list[ReadoutResult] = []
-    for jr, (name, net, _, c_r, l_r, z0, f_bare, ratio) in enumerate(res_parsed):
+    for jr, (name, net, _, c_r, l_r, z0, f_bare, ratio, mode) in enumerate(res_parsed):
         kr = n_theta + jr
         f_r = 1.0 / (2.0 * math.pi * math.sqrt(l_r / cinv[kr][kr]))
         kappa = decay(kr, f_r)                        # rad/s
@@ -670,9 +674,8 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
         for k, q in enumerate(qubit_results):
             beta = abs(cinv[k][kr]) / math.sqrt(cinv[k][k] * cinv[kr][kr])
             g_hz = 0.5 * beta * math.sqrt(q.f01_GHz * 1e9 * f_r)
-            f01_x, f12_x = levels[k]
-            chi = dispersive_shift_hz(g_hz, f_r, f01_x, f12_x)
-            gamma_p = kappa * (g_hz / (f01_x - f_r)) ** 2   # 单模 Purcell (Sete 2015 Eq. 2)
+            chi = dispersive_shift_hz(g_hz, f_r, q.E_C_GHz * 1e9 * H_PLANCK, q.E_J_GHz * 1e9 * H_PLANCK)
+            gamma_p = purcell_rate(kappa, g_hz, q.f01_exact_GHz * 1e9, f_r, mode)
             readout.append(ReadoutResult(
                 qubit=q.name, resonator=name, beta=beta, g_MHz=g_hz / 1e6, chi_MHz=chi / 1e6,
                 T1_purcell_us=1e6 / gamma_p if gamma_p > 0 else math.inf))

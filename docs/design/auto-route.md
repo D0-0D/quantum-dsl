@@ -49,7 +49,7 @@ v1 的蛇形是 `LIB_CPW_MEANDER` 闭式的**旋转**：轴 = Dubins 中间直�
 | 来源 | 量 | 说明 |
 |---|---|---|
 | 两个端口 `from` / `to` | 位置、外法向、宽、`leq`、层 | 只要求**同宽、同层**，不要求正对；朝向任意（非轴对齐的朝向由端弧转到框架方向，§4.1） |
-| 步骤 `length:` | 目标总长 | 沿用现有机制（`fixed` / `quarter_wave` / `half_wave`，减两端 `leq` 后注入 `L`）；不给 = 最短骨架，无蛇形 |
+| 步骤 `length:` | 目标总长 | 沿用现有机制（`fixed` 直接注入 `L`；`quarter_wave` / `half_wave` 减两端 `leq` 后注入）；不给 = 最短骨架，无蛇形 |
 | 步骤 `region:` | `[x0, y0, x1, y1]` 或 `[[…], […], …]` | 芯片坐标矩形或**若干矩形的并集**（可拼成 L / T / 回字），可选。全部原语含总宽 / 2 落在并集内：外框查取样点（直段两端，弧两端 + 弧内 0/90/180/270° 点 = 轴对齐矩形的精确极值）；缝查原语到格子的**精确距离** ≥ 总宽 / 2（直段–线段、弧–线段距离闭式，穿缝的直段两端都在缝外也抓得住） |
 | 步骤 `axis:` | 数值 (deg) 或 `free` | 可选，默认 `0`。数值 = 曼哈顿框架角 α（mod 90°）；`free` = Dubins 自由角 |
 | 模板参数 | `R` 弯半径或 `auto`、`n_legs` 总腿数（0 = 自动）、`gap` 缝宽、`lead` 引出 | `planner: cpw` 模板必须声明这四个（不变）。`n_legs: 0` 且给 `length:` 时必须给 `region:`（余量要有限）；多段分摊时 `n_legs` 是各块之和；`R: auto` 只对 planner 模板合法，解出的数字进 `subsystems.R_um` 并照常注入 |
@@ -303,7 +303,7 @@ auto_radius(start, end, length=None, region=None, n_legs=0, width=0.0, lead=0.0,
 | 自由角 = v1 | `axis: free`：四型都被选中、G1、记账、lead、侧向按余量、窄区域腿更多、精确包围盒回归（收 1e-3 µm 必 raise）、九种 raise 关键词 |
 | 退化一致性 | §12 条件下与 `cpw_meander` 逐段相同（GDS 多边形包围盒 + 面积） |
 | 纪律 | 非 planner 写 `region:` / `axis:` / `R: auto`、planner 写 `mirror:`、宽不同、auto 无 region、`n_legs` 无 length、`axis: diag`（带步骤名）、模板侧 planner / kind / 参数 |
-| demo | 四条路建出；每条 net = 步骤名、`length_drawn_um == 3000 − Σleq`、`R_um`（R1–R3 = 40，R4 = 70）；每条总线（两桨 + CPW）多边形落在其 region 并集内，R2 与挖掉的角不交；CPW 面积 = w·L；引出直；region 挡住端口 raise |
+| demo | 四条路建出；每条 net = 步骤名、`length_drawn_um == 3000`、`R_um`（R1–R3 = 40，R4 = 70）；每条总线（两桨 + CPW）多边形落在其 region 并集内，R2 与挖掉的角不交；CPW 面积 = w·L；引出直；region 挡住端口 raise |
 
 ## 12. 退化一致性（回归锚）
 

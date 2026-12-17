@@ -463,7 +463,7 @@ ROUTES = {   # 步骤名: (region, 两只比特中心, from 口面外 lead/2 处
 def test_cpw_route_demo_builds_inside_region(tmp_path):
     """契约「自动布线」 版图集成: cpw_route_demo (四对 xmon 的读出桨, 每对 Q_odd.RO 朝 +x → Q_even.RO 朝 +y, fixed 3000 µm, n_legs 自动,
     lead 60; R1 默认横平竖直 / R2 拼接 region 绕开挖掉的角 / R3 axis: free / R4 params R: auto) compile_layout + build(solve=False) 通过;
-    每条总线 net = 步骤名, subsystems 记 length_drawn_um == 3000 − Σleq、route_primitives 与 R_um (R4 的 R_um = 70 = 同环境下最大可行整数半径,
+    每条总线 net = 步骤名, subsystems 记 length_drawn_um == 3000、route_primitives 与 R_um (R4 的 R_um = 70 = 同环境下最大可行整数半径,
     R1–R3 为 40); 八个端口 used; GDS 里每条总线 (两只桨 + CPW) 的多边形落在其 region 并集内 (shapely), R2 的 CPW 与挖掉的角不交;
     CPW 在两个端口面外 lead/2 处仍在端口法向上; region 太小 (挡住端口本身) → 规划失败, 报段号与建议, 不静默。"""
     import gdstk
@@ -483,7 +483,7 @@ def test_cpw_route_demo_builds_inside_region(tmp_path):
         qa, qb = lay.ports[f"Q{2 * k + 1}.RO"], lay.ports[f"Q{2 * k + 2}.RO"]
         sub = subs[name]
         assert sub["route"] == name and sub["mode"] == "fixed" and sub["route_primitives"] >= 5
-        assert sub["length_drawn_um"] == pytest.approx(3000.0 - qa.leq - qb.leq)
+        assert sub["length_drawn_um"] == pytest.approx(3000.0)
         assert qa.net == name == qb.net and abs(math.sin(qa.a - qb.a - math.pi)) > 1e-9      # 两口确实不正对
         union = _union(rects)
         (bx0, by0, bx1, by1) = union.bounds

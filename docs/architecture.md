@@ -141,7 +141,7 @@ gates           被 build、tune 使用
 | `assemble(cells, keep)` | `AssembledMatrix` | `keep` 里的名字拼错时报错 |
 | `lumped_cpw(...)`、`guided_wavelength(...)` | 共面波导参数 | 注意这两个函数的长度单位是米，频率单位是赫兹 |
 | `resonator_lumped_lc(f_res_hz, z0_ohm, mode)` | `(C_r, L_r)` | `mode` 取 `half_wave` 或 `quarter_wave` |
-| `dispersive_shift_hz(g, f_r, f01, f12)` | 色散位移，赫兹 | 比特与腔共振时报错 |
+| `dispersive_shift_hz(g, f_r, E_C, E_J)` | 色散位移，赫兹 | 能量用焦耳；腔频与某个比特跃迁重合时报错 |
 | `transmon_from_spectrum(f01, α)` | `(E_C, E_J)` | 由频率和非谐性反推 |
 | `rounded_polygon(points, radius_um)` | 顶点列表 | |
 | `emit_geo(cells)` | `.geo` 文本 | |

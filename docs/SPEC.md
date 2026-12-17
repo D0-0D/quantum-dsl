@@ -173,8 +173,8 @@ subsystems: [...]                                           # 可选: 原样写�
 **子系统**
 
 - `resonator_lumped_lc(f, Z0, mode)` 给出传输线谐振腔在谐振点附近的等效电感和电容。
-- `dispersive_shift_hz(g, f_r, f01, f12)` 给出色散位移。
-- 测试：`test_physics.py::test_resonator_lumped_lc_half_and_quarter_wave`、`::test_dispersive_shift_golden`
+- `dispersive_shift_hz(g, f_r, E_C, E_J)` 给出色散位移，能级和电荷矩阵元取电荷基精确值。`purcell_rate(κ, g, f01, f_r, mode)` 给出比特经读出腔的衰减率，失谐大时也成立。
+- 测试：`test_physics.py::test_resonator_lumped_lc_half_and_quarter_wave`、`::test_dispersive_shift_matches_diagonalisation`、`::test_purcell_rate_matches_transmission_line`
 
 **读出链路**
 
@@ -362,7 +362,7 @@ gates:
 
 ## 5. 验收标准
 
-1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 116 条测试，110 条通过，6 条跳过（跳过的是需要 Palace 的；没装门仿真依赖时相关测试也会跳过）。
+1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 127 条测试，121 条通过，6 条跳过（跳过的是需要 Palace 的；没装门仿真依赖时相关测试也会跳过）。
 2. 设置 `QDSL_RUN_PALACE=1` 后，two_pads 的求解测试通过。用的是 Palace 0.16。在 WSL 上必须设置 `HWLOC_COMPONENTS=-gl`。
 3. 设置 `QDSL_RUN_PALACE_SUNG=1` 后，sung 的求解测试通过。这个算例有 1850 万个未知量，内存峰值约 154 GB，需要 384 GB 内存的机器。
 4. 全程不使用 qiskit_metal。

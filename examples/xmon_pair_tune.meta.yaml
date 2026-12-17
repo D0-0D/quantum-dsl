@@ -3,7 +3,7 @@
 # 规格: 两比特 f01 4.8 / 5.0 GHz、α −250 MHz、直接耦合 g 8 MHz; 读出腔 7.2 / 7.45 GHz (复用间隔 250 MHz)、χ −0.2 MHz、κ/2π 0.4 MHz (= 2|χ|)。
 #   每比特: arm_L → α (law −1)、ro_gap → χ (law −1)、E_J → f01 (结, 缓存 C 上二分); 每腔: length.f_r → f_r (law 1)、tap_h → κ (law 2);
 #   Q1.at.1 → g_qq: Q2 在原点, 它就是两比特中心距, 臂尖隔地的耦合随距离陡降 (law −3, 只需趋势对); bounds 下限保证臂尖不相碰。
-# κ / χ 的 tol: 这档粗网格的重网格噪声让 κ 抖 ±5.5%、χ ±3.3% (xmon_feedline 探针, docs/physics.md §8.1), tol ≈ 2σ: κ 10%、χ 5%。
+# κ / χ 的 tol 要高于重网格噪声 (docs/physics.md §8.1): κ 10%、χ 5%。
 schema: quantum-dsl/meta/1
 
 layout: xmon_pair.layout.yaml
@@ -14,7 +14,7 @@ layers:
 materials:
   substrate: {eps_r: 11.45, thickness_um: 500}
 airbox: {top_um: 600, bottom_um: 800, side_um: 200}
-mesh: {max_size_um: 200, min_size_um: 20}
+mesh: {max_size_um: 140, min_size_um: 10}          # 读出间隙约 13 µm: 边上用 20 µm 的单元时, 重划一次网格 χ 就跳约 10 %, 超过容差
 solver: {type: electrostatic, order: 2, outer_boundary: open}
 
 circuit_model:

@@ -785,7 +785,7 @@ class Layout:
         if not isinstance(spec, dict) or "mode" not in spec:
             raise QuantumDslError(f"{where}: length must be {{mode: quarter_wave|half_wave|fixed, ...}}")
         mode = spec["mode"]
-        leq = sum(p.leq for _, p in ends)
+        leq = 0.0 if mode == "fixed" else sum(p.leq for _, p in ends)      # fixed 直接给画出的长度; 按频率定长才扣端部负载
         if mode == "fixed":
             total = parse_length(spec.get("L"))
             rec = {"mode": mode}

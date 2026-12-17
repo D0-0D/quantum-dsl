@@ -11,7 +11,7 @@ layers:
 materials:
   substrate: {eps_r: 11.45, thickness_um: 500}
 airbox: {top_um: 600, bottom_um: 800, side_um: 200}
-mesh: {max_size_um: 200, min_size_um: 20}
+mesh: {max_size_um: 140, min_size_um: 10}
 solver: {type: electrostatic, order: 2, outer_boundary: open}
 
 circuit_model:

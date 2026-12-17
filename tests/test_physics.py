@@ -197,13 +197,53 @@ def test_resonator_lumped_lc_half_and_quarter_wave():
     assert 1 / (2 * math.pi * math.sqrt(l_q * c_q)) == pytest.approx(7.0e9)
 
 
-def test_dispersive_shift_golden():
-    """契约「子系统」: χ 非 RWA 三能级二阶式 (Zhu et al. arXiv:1210.1605 Eq. 11–14;
-    注意 Koch 2007 (3.9)/(3.10) 是 RWA 版, qiskit-metal 源码注释误引)。
-    golden: g=41.19 MHz, f_r=7 GHz, f01=5.2, f12=4.95。"""
-    from quantum_dsl import dispersive_shift_hz
-    chi = dispersive_shift_hz(41.19e6, 7.0e9, 5.2e9, 4.95e9)
-    assert chi == pytest.approx(-117856.23947910377, rel=1e-9)
+def test_dispersive_shift_matches_diagonalisation():
+    """契约「子系统」: χ 的二阶式 (精确能级与电荷矩阵元, 非 RWA) 对 transmon ⊗ 谐振子的精确对角化。
+    取谐振子近似 n₁₂² = 2n₀₁² 时这里会差约 30%, 所以 2% 的容差能把它挡住。"""
+    import numpy as np
+    from quantum_dsl import H_PLANCK, dispersive_shift_hz
+    ec, ej, f_r, g, m = 0.253, 12.69, 7.2, 0.03, 8                                  # GHz; g/Δ ≈ 1/80
+    n = np.arange(-30, 31.0)
+    e, v = np.linalg.eigh(np.diag(4 * ec * n * n) - ej / 2 * (np.eye(61, k=1) + np.eye(61, k=-1)))
+    q = v[:, :8].T @ (n[:, None] * v[:, :8])
+    a = np.diag(np.sqrt(np.arange(1.0, m)), 1)
+    w, u = np.linalg.eigh(np.kron(np.diag(e[:8]), np.eye(m)) + f_r * np.kron(np.eye(8), np.diag(np.arange(m)))
+                          + g / q[0, 1] * np.kron(q, a + a.T))
+    lab = lambda i, k: w[np.argmax(np.abs(u[i * m + k]))]
+    want = ((lab(1, 1) - lab(1, 0)) - (lab(0, 1) - lab(0, 0))) / 2 * 1e9
+    got = dispersive_shift_hz(g * 1e9, f_r * 1e9, ec * 1e9 * H_PLANCK, ej * 1e9 * H_PLANCK)
+    assert got < 0 and got == pytest.approx(want, rel=0.02)
+
+
+@pytest.mark.parametrize("mode", ["half_wave", "quarter_wave"])
+def test_purcell_rate_matches_transmission_line(mode):
+    """Purcell 衰减率对「LC 比特 — C_g — 传输线 — C_κ — R」的复本征频率; 远失谐处旧式 κ(g/Δ)² 偏大 2 倍以上。"""
+    import numpy as np
+    from scipy.optimize import root
+    from quantum_dsl.circuit_model import purcell_rate
+    z0, r, cq, cg, ck, wr, wq = 51.0, 25.5, 75e-15, 5e-15, 5e-15, 2 * math.pi * 7.2e9, 2 * math.pi * 4.8e9
+    half = mode == "half_wave"
+    lq = 1 / (wq ** 2 * (cq + cg))
+
+    def line(w):                                            # 从比特端看进去的导纳
+        th, yk = math.pi * w / wr * (1 if half else 0.5), 1 / (1 / (1j * w * ck) + r)
+        if half:                                            # 馈线在远端
+            return (yk * np.cos(th) + 1j * np.sin(th) / z0) / (np.cos(th) + 1j * z0 * yk * np.sin(th))
+        return 1 / (1j * z0 * np.tan(th)) + yk              # 远端短路, 馈线也在开路端
+
+    def mode_of(y, w0):
+        f = lambda v: [getattr(y(v[0] * 1e9 + 1j * v[1] * 1e6), c) * 1e6 for c in ("real", "imag")]
+        x = root(f, [w0 / 1e9, 1.0], tol=1e-12).x
+        return x[0] * 1e9, 2 * abs(x[1]) * 1e6
+    w_q, want = mode_of(lambda w: 1j * w * cq + 1 / (1j * w * lq) + 1 / (1 / (1j * w * cg) + 1 / line(w)), wq * 0.999)
+    w_r, kappa = mode_of(lambda w: line(w) + 1j * w * cg, wr * 0.99)
+    c_r = math.pi / (2 * wr * z0) / (1 if half else 2)
+    g = 0.5 * cg / math.sqrt((cq + cg) * (c_r + cg + ck)) * math.sqrt(w_q * w_r) / (2 * math.pi)
+    args = (kappa, g, w_q / (2 * math.pi), w_r / (2 * math.pi))
+    assert purcell_rate(*args, mode) == pytest.approx(want, rel=0.02)
+    assert kappa * (g / (args[2] - args[3])) ** 2 > 2 * want
+    near = (kappa, g, 0.999 * args[3], args[3])              # 近共振回到 κ(g/Δ)²
+    assert purcell_rate(*near, mode) == pytest.approx(kappa * (g / (near[2] - near[3])) ** 2, rel=0.01)
 
 
 def test_transmon_exact_levels_limits():
@@ -291,8 +331,9 @@ def test_readout_chain_closed_form():
     """契约「读出链路」: 腔 = TL 等效 LC 节点 (drawn: full → C_r 换掉 FEM 对地 900 fF), port = AC 接地 + 留互容。
     闭式 (2×2 逆电容): C' = [[85.1, −5], [−5, C_r + 7]] fF, C_r = π/(4ωZ0) = 357.14 fF;
     f_r = f_bare·√(C_r/C_eff,r), κ = ω_r²·C_κ²·R/C_eff,r (Göppl Norton; 直通 R = Z0/2 时即 Q_c = π/(2ω²C_κ²Z0²)),
-    T1_port = C_eff,q/(ω_q²·C_qF²·R), g = ½β√(f01·f_r), χ = dispersive_shift_hz(精确 f01/f12), Purcell = κ(g/Δ)²。"""
-    from quantum_dsl import dispersive_shift_hz, resonator_lumped_lc
+    T1_port = C_eff,q/(ω_q²·C_qF²·R), g = ½β√(f01·f_r), χ = dispersive_shift_hz, Purcell = purcell_rate。"""
+    from quantum_dsl import H_PLANCK, dispersive_shift_hz, resonator_lumped_lc
+    from quantum_dsl.circuit_model import purcell_rate
     r = _readout_model()
     (q,), (res,), (ro,) = r.qubits, r.resonators, r.readout
     c_r, l_r = resonator_lumped_lc(7.0e9, 50.0, "quarter_wave")
@@ -313,9 +354,9 @@ def test_readout_chain_closed_form():
     g = 0.5 * beta * math.sqrt(q.f01_GHz * 1e9 * f_r)
     assert ro.beta == pytest.approx(beta, rel=1e-12) and ro.g_MHz == pytest.approx(g / 1e6, rel=1e-12)
     f01x = q.f01_exact_GHz * 1e9
-    f12x = f01x + q.anharmonicity_exact_MHz * 1e6
-    assert ro.chi_MHz == pytest.approx(dispersive_shift_hz(g, f_r, f01x, f12x) / 1e6, rel=1e-12)
-    assert ro.T1_purcell_us == pytest.approx(1e6 / (kappa * (g / (f01x - f_r)) ** 2), rel=1e-12)
+    ghz = 1e9 * H_PLANCK
+    assert ro.chi_MHz == pytest.approx(dispersive_shift_hz(g, f_r, q.E_C_GHz * ghz, q.E_J_GHz * ghz) / 1e6, rel=1e-12)
+    assert ro.T1_purcell_us == pytest.approx(1e6 / purcell_rate(kappa, g, f01x, f_r, "quarter_wave"), rel=1e-12)
     # drawn: claw → C_r 叠加在 FEM 对地之上 (只画了耦合爪, 线不在网格里)
     claw = _readout_model(resonators=[{"name": "R1", "net": "R", "f_r": 7.0e9, "Z0": 50.0,
                                        "mode": "quarter_wave", "drawn": "claw"}])

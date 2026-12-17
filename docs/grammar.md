@@ -584,7 +584,7 @@ template 的查找方式：对 `templates` 里的每个目录，依次找 `<dir>
 - `length`：
   - 按波长定长：`{mode: quarter_wave | half_wave, f_r: 7GHz, film_nm: 200}`。波长由 `cpw.guided_wavelength` 算出：中心导体宽取 port 宽，缝宽取 template 参数 `gap`，衬底介电常数与厚度取自 meta 文件。
   - 按固定长度：`{mode: fixed, L: 900um}`。不带单位的数按 µm 理解。
-  - 目标长度减去两端 port 的等效长度 `leq` 之后，写进 template 变量 `L`。
+  - `fixed` 的 `L` 就是画出的中心线长度，直接写进 template 变量 `L`。按波长定长时，先从目标长度减去两端 port 的等效长度 `leq` 再写入。
   - template 必须用 `outputs.length` 把实际画出的长度报回来。它与目标不符时报错。
   - 结果记入 `subsystems`。
 - `region`：

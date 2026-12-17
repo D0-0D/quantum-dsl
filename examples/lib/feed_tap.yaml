@@ -9,4 +9,4 @@ params: {tap_w: 40, tap_h: 200, tap_gap: 6, gap: 6, cpw_w: 10}
 layers: {metal: conductor}
 external: {T: {faces: tap(), layer: metal}}       # 由本模板画, net 由连到 T 口的路由决定
 etch: [{faces: pocket(), layer: metal}]
-ports: {T: {x: tap_x, y: 0, a: tap_a, w: cpw_w}}   # 焊盘西沿中点, 外法向 −x, 宽 = CPW 中心导体宽
+ports: {T: {x: tap_x, y: 0, a: tap_a, w: cpw_w, leq: tap_leq}}   # 焊盘西沿中点, 外法向 −x, 宽 = CPW 中心导体宽
