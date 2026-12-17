@@ -35,17 +35,19 @@ def parse_length(value) -> float:
     if isinstance(value, bool):
         raise QuantumDslError(f"parse_length: not a length: {value!r}")
     if isinstance(value, (int, float)):
-        if not math.isfinite(value):
-            raise QuantumDslError(f"parse_length: not finite: {value!r}")
-        return float(value)
-    if not isinstance(value, str):
+        result = float(value)
+    elif isinstance(value, str):
+        m = _LENGTH_RE.fullmatch(value.strip())
+        if not m or m.group(2) not in _UM_PER_UNIT:
+            raise QuantumDslError(
+                f"parse_length: cannot parse {value!r} — expected e.g. '5um', "
+                f"'0.5mm' (units: {', '.join(_UM_PER_UNIT)})")
+        result = float(m.group(1)) * _UM_PER_UNIT[m.group(2)]
+    else:
         raise QuantumDslError(f"parse_length: not a length: {value!r}")
-    m = _LENGTH_RE.fullmatch(value.strip())
-    if not m or m.group(2) not in _UM_PER_UNIT:
-        raise QuantumDslError(
-            f"parse_length: cannot parse {value!r} — expected e.g. '5um', "
-            f"'0.5mm' (units: {', '.join(_UM_PER_UNIT)})")
-    return float(m.group(1)) * _UM_PER_UNIT[m.group(2)]
+    if not math.isfinite(result):                    # "1e400um" 溢出成 inf
+        raise QuantumDslError(f"parse_length: not finite: {value!r}")
+    return result
 
 
 def parse_quantity(value) -> float:

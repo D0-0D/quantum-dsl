@@ -19,7 +19,8 @@ def test_parse_length_to_um():
     assert parse_length("250nm") == pytest.approx(0.25)
     assert parse_length("1cm") == 10000.0
     assert parse_length("0.001m") == 1000.0
-    for bad in ("abc", "5parsec", "", None, True, [1]):
+    # 1e400 溢出成 inf; 1e305 m 本身有限, 换成 µm 才溢出
+    for bad in ("abc", "5parsec", "", None, True, [1], "1e400um", "-1e400um", "1e305m", float("inf")):
         with pytest.raises(QuantumDslError):
             parse_length(bad)
 
@@ -31,8 +32,26 @@ def test_parse_quantity_to_si_requires_unit():
     assert parse_quantity("3fF") == pytest.approx(3e-15)
     assert parse_quantity("2GHz") == pytest.approx(2e9)
     assert parse_quantity("20ns") == pytest.approx(2e-8)
-    with pytest.raises(QuantumDslError):
-        parse_quantity("10")
+    for bad in ("10", "1e400nH", "1e300THz"):
+        with pytest.raises(QuantumDslError):
+            parse_quantity(bad)
+
+
+def test_overflowing_numbers_are_rejected(tmp_path):
+    """PyYAML 把 ``1e400`` 读成字符串, float() 再溢出成 inf。mesh.max_size_um 因此会无声地生成只有几百个单元的网格;
+    codesign.tol 会让收敛判据恒成立。"""
+    from dataclasses import replace
+    from quantum_dsl import QuantumDslError, build_mesh, load_meta
+    m = load_meta(TWO_PADS_META)
+    for sec, key in (("mesh", "max_size_um"), ("airbox", "side_um")):
+        with pytest.raises(QuantumDslError, match=f"{key} must be finite"):
+            build_mesh(m.geo_path, replace(m, **{sec: {**getattr(m, sec), key: "1e400"}}), tmp_path / "x.msh")
+    src = (EXAMPLES / "xmon_pair_xy.meta.yaml").read_text(encoding="utf-8")
+    for tol in ("1e400%", "-3%", "x%"):
+        bad = tmp_path / "bad.meta.yaml"
+        bad.write_text(src.replace("max_rounds: 4\n  tol: 3%", f"max_rounds: 4\n  tol: {tol}"), encoding="utf-8")
+        with pytest.raises(QuantumDslError, match="positive percentage"):
+            load_meta(bad)
 
 
 # ---------------------------------------------------------------- .geo

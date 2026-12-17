@@ -68,7 +68,11 @@ def port_source(m):
                                   _resonators_from(lay.subsystems), "resonator")
     else:
         base = lambda g: g.merge(str(m.geo_path))
-    cond = next((k for k, v in (m.layers or {}).items() if v["kind"] == "conductor"), None)
+
+    def metal_layer(jj):
+        """与结同一高度的导体层: 端口面随层高度走, 挂到另一片的层上会被抬离它所接的导体。"""
+        return next((k for k, v in (m.layers or {}).items()
+                     if v["kind"] == "conductor" and m.layer_z_um(k) == m.layer_z_um(jj)), jj)
 
     def src(gmsh):
         base(gmsh)
@@ -85,7 +89,7 @@ def port_source(m):
         for name, ents in groups:
             p = parse_physical_name(name)
             if p.role == "jj":
-                name = f"metal::{cond or p.layer}::{PORT}{p.component}::{p.primitive}"
+                name = f"metal::{metal_layer(p.layer)}::{PORT}{p.component}::{p.primitive}"
             gmsh.model.addPhysicalGroup(2, ents, name=name)
     src.path = m.layout_path or m.geo_path
     return src, cm
@@ -146,6 +150,9 @@ def eigen_config(mesh, m, ports, out, *, outer, n_modes, target_ghz, order=2,
          "Direction": direction or port_direction(mesh.conductor_bbox_um[lab], metal)}
         for i, (lab, l_h) in enumerate(ports)]
     eps = float(m.materials["substrate"]["eps_r"])
+    carrier = [{"Attributes": [mesh.domain_groups["carrier"]], "Permeability": 1.0,
+                "Permittivity": float(m.materials["carrier"]["eps_r"]), "LossTan": 0.0}
+               ] if "carrier" in mesh.domain_groups else []           # 倒装芯片的载片, 与静电 (palace_config) 同口径
     cfg = {
         "Problem": {"Type": "Eigenmode", "Verbose": 2, "Output": output},
         "Model": {"L0": 1e-6, "Mesh": mesh.path.name},
@@ -153,7 +160,7 @@ def eigen_config(mesh, m, ports, out, *, outer, n_modes, target_ghz, order=2,
             {"Attributes": [mesh.domain_groups["substrate"]], "Permeability": 1.0,
              "Permittivity": eps, "LossTan": 0.0},
             {"Attributes": [mesh.domain_groups["vacuum"]], "Permeability": 1.0,
-             "Permittivity": 1.0}]},
+             "Permittivity": 1.0}, *carrier]},
         "Boundaries": bnd,
         "Solver": {"Order": order, "Device": "CPU",
                    "Eigenmode": {"N": int(n_modes), "Target": float(target_ghz), "Save": 0}},

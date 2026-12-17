@@ -54,6 +54,47 @@ def test_eigen_config_outer_modes(tmp_path):
         _cfg(tmp_path, "open")
 
 
+def test_flip_chip_carrier(tmp_path):
+    """倒装芯片: 网格里每个体区域都有材料, ε_r 按该区域实际所在的高度核对 (载片 z = 10–110 µm); 层表里载片层写在前面时,
+    结的端口面仍与焊盘同在 z = 0。缺了载片材料或端口面离开焊盘, 算出的频率都是错的。"""
+    import gmsh
+
+    from quantum_dsl import build_mesh, load_meta
+    rect = lambda v, x, w, y, h, name: (f"{v} = news; Rectangle({v}) = {{{x}, {y}, 0, {w}, {h}}};\n"
+                                        f'Physical Surface("{name}") = {{{v}}};\n')
+    (tmp_path / "f.geo").write_text('SetFactory("OpenCASCADE");\n' + rect("a", -120, 80, -40, 80, "metal::ta::A::pad")
+                                    + rect("b", 40, 80, -40, 80, "metal::ta::B::pad")
+                                    + rect("g", -150, 300, -80, 160, "ground::cg::G::sheet")
+                                    + rect("j", -40, 80, -5, 10, "jj::jj::Q::jj"), encoding="utf-8")
+    (tmp_path / "f.meta.yaml").write_text("""\
+schema: quantum-dsl/meta/1
+geo: f.geo
+layers: {cg: {kind: conductor, z_um: 10}, ta: {kind: conductor}, jj: {kind: junction}}
+materials:
+  substrate: {eps_r: 10.0, thickness_um: 100}
+  carrier: {eps_r: 11.45, thickness_um: 100, gap_um: 10}
+airbox: {top_um: 200, bottom_um: 200, side_um: 80}
+mesh: {max_size_um: 80, min_size_um: 20}
+circuit_model: {qubits: [{name: Q, islands: [A, B], L_J: 10nH}]}
+""", encoding="utf-8")
+    m = load_meta(tmp_path / "f.meta.yaml")
+    mesh = build_mesh(E.port_source(m)[0], m, tmp_path / "f.msh")
+    cfg = E.eigen_config(mesh, m, [("port_Q", 10e-9)], tmp_path / "eig.json", outer="pec", n_modes=1, target_ghz=9.7)
+    eps = {a: mat["Permittivity"] for mat in cfg["Domains"]["Materials"] for a in mat["Attributes"]}
+    assert cfg["Boundaries"]["LumpedPort"][0]["Direction"] == "+X"
+
+    gmsh.model.add("readback")
+    gmsh.merge(str(mesh.path))
+    span = {}
+    for dim, tag in gmsh.model.getPhysicalGroups():
+        z = gmsh.model.mesh.getNodesForPhysicalGroup(dim, tag)[1][2::3]
+        span[dim, tag] = (round(float(min(z)), 3), round(float(max(z)), 3))
+    gmsh.model.remove()
+    assert {span[3, a]: e for a, e in eps.items()} == {(-100, 0): 10.0, (10, 110): 11.45, (-200, 200): 1.0}
+    assert set(eps) == {tag for dim, tag in span if dim == 3}
+    assert span[2, mesh.conductor_groups["port_Q"]] == span[2, mesh.conductor_groups["A"]] == (0, 0)
+
+
 def test_port_direction():
     pads = [(-120, -40, -40, 40), (40, -40, 120, 40)]
     assert E.port_direction((-40, -5, 40, 5), pads) == "+X"

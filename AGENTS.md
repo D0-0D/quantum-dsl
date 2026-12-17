@@ -31,7 +31,7 @@
 conda 环境是 `qdsl313`，里面有 Python 3.13、gmsh、gdstk、shapely、pytest 和 supergrad。环境变量 `PALACE_BIN` 和 `HWLOC_COMPONENTS=-gl` 已经设好。
 
 ```bash
-# 全部测试: 139 条通过, 6 条跳过, 约 10 分钟
+# 全部测试: 145 条通过, 6 条跳过, 约 10 分钟
 ~/miniconda3/envs/qdsl313/bin/python -m pytest tests/ -q
 
 # 需要 Palace 的两焊盘求解测试, 约 3 分钟

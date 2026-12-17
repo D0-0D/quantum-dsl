@@ -94,15 +94,15 @@ g 的公式取了绝对值，只适合报告耦合强度。写含多条耦合路
 
 | 声明 | 含义 | 输出 |
 |---|---|---|
-| `floating: [X]` | 电中性的 floating 导体，用 Schur 补消去 | 它中介的互容并入其余节点 |
+| `floating: [X]` | 电中性的 floating 导体，按总电荷为零消去 | 它中介的互容并入其余节点 |
 | `ports: [{name, net, R}]` | 外接负载电阻 R 的导体，交流接地 | 各模的衰减率 Γ |
 | `resonators: [{name, net, f_r, Z0, mode, drawn}]` | 传输线谐振腔，作为一个 lumped LC 节点 | f_r、κ、g_qr、χ、Purcell 寿命 |
 
-`floating` 的消去与 `assemble` 用的是同一段代码。`ports` 的导体从矩阵中删去行列，但它与其余节点 k 的互容 C_kp 保留下来计算衰减。
+`floating` 的导体没有电感，总电荷为零，与 floating transmon 的共模一起在完整求逆时消去，结果等于 Schur 补。`ports` 的导体从矩阵中删去行列，但它与其余节点 k 的互容 C_kp 保留下来计算衰减。
 
 `resonators` 的等效参数是 `(C_r, L_r) = resonator_lumped_lc(f_bare, Z0, mode)`，f_bare 是腔的裸频率。`drawn` 说明网格里画了多少：
 
-- `drawn: full`（默认）表示画了整条线。此时用 C_r 替换有限元算出的对地电容（电容矩阵该行之和），互容全部保留。
+- `drawn: full`（默认）表示画了整条线。此时用 C_r 替换有限元算出的对地电容（电容矩阵该行之和），互容全部保留，包括到 floating 导体的互容。替换在消去 floating 导体之前进行：腔经 floating 导体到地的串联电容是线以外的负载，要留在腔的 C_eff 里。先消去再替换会丢掉它，7 GHz 的 λ/2 腔每 1 fF 约偏高 5 MHz，λ/4 腔约 10 MHz。
 - `drawn: claw` 表示只画了 coupling claw。此时 C_r 叠加到有限元的对地电容上。
 
 ⚠ λ/4 谐振器的接地短路端在静电计算里会把整个腔并到地上。静电网格里的腔必须是**开路的 floating 导体**：短路端不画，或只画 coupling claw。
@@ -182,6 +182,7 @@ R 必须明确声明。终端匹配的 port 填 Z0。直通的 feedline 从耦�
 腔在电路模型里是一个等势节点，互容 C_κ 按腔的满电压计入。这只在电压腹点才正确。
 
 - λ/2 谐振器两端都是开路的电压腹点。比特接一端，feedline 耦合焊盘（template `feed_tap`）接另一端，模型自洽。
+- ⚠ λ/2 谐振器的两端不能各接一个比特。基模在两端的电压反号，而模型里腔只有一个节点电压，经腔的比特间耦合因此符号相反，大小也不对：传输线的传递阻抗是 Z0/sin πx，集总 LC 是 Z0·2x/[π(1 − x²)]，x = f01/f_r。例如两个 5 GHz 比特各经 5 fF 接 7 GHz 的腔，传输线解是 +1.49 MHz，集总模型给 −1.09 MHz。上一条只用到互容的大小，不受影响。版图里的路由两端直接连到两个比特、又作为 λ/2 腔求解时，`build(solve=True)` 在网格化之前报错。手写 `.geo`、手写的走线和单独放置的 coupling claw 没有端点信息，程序识别不了，要自己避免这种接法。
 - λ/4 谐振器的远端是短路端，电压为零。那里的实际耦合是电感性的，静电计算看不到，在那里画耦合焊盘得到的 κ 没有意义。λ/4 腔只能在开路端同时接比特和 feedline。
 
 例子 `examples/xmon_feedline`（λ/2 腔，200/20 网格，耦合焊盘 40 × 200 µm，距 feedline 6 µm）的 Palace 结果：
@@ -270,7 +271,7 @@ eigenmode 求解的设置与 Palace 官方的 transmon 例子相同：结用线�
 
 结必须接在两块实际的导体之间，所以 two_pads 在这里采用结跨接两个焊盘 A、B 的 floating 接法。§7 的 9.3989 GHz 是每个焊盘各自对地接结的情形，公式相同，数值不能直接比较。
 
-工具是 `tools/eigen_check.py`，它复用正常流程的网格，只把结所在的面改成 port 面。例子是 `examples/two_pads_eigen*`，测试是 `test_eigen_check.py`。
+工具是 `tools/eigen_check.py`，它复用正常流程的网格，只把结所在的面改成 port 面。倒装芯片的载片也按 `materials.carrier` 计入，介电常数与静电求解相同。例子是 `examples/two_pads_eigen*`，测试是 `test_eigen_check.py`。
 
 #### 结果
 

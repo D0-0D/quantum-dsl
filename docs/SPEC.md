@@ -79,7 +79,8 @@ subsystems: [...]                                           # 可选: 原样写�
 
 - `parse_length("0.5mm")` 返回 `500.0`，单位微米。不带单位的数按微米算。
 - `parse_quantity("10nH")` 返回 `1e-8`，国际单位制。必须带单位，否则报错。
-- 测试：`test_frontend.py::test_parse_length_to_um`、`::test_parse_quantity_to_si_requires_unit`
+- 换算后不是有限数（例如 `"1e400um"`）时报错。meta 里的网格尺寸、airbox 尺寸和百分比容差也这样检查。
+- 测试：`test_frontend.py::test_parse_length_to_um`、`::test_parse_quantity_to_si_requires_unit`、`::test_overflowing_numbers_are_rejected`
 
 **.geo 加载**
 
@@ -182,7 +183,7 @@ subsystems: [...]                                           # 可选: 原样写�
 
 没有结的导体（读出腔、feedline、孤立金属）必须在 meta 文件里说明怎么处理，不说明就报错。`solve_circuit_model(..., resonators, ports, floating)` 支持三种处理方式（physics §8.1）：
 
-- `floating`：孤立金属，用 Schur 消元消去。
+- `floating`：孤立金属，按总电荷为零消去。它给读出腔增加的对地负载计入腔频。
 - `ports`：接外部线路的 port，交流上接地。它与比特之间的电容决定比特经这个 port 的衰减率 `Γ = ω²ΣC_kp²R / C_eff`。floating 比特的 C_kp 先按总电荷为零消去共模。
 - `resonators`：读出腔，按传输线的等效 LC 电路处理。`drawn: full` 表示整条腔都画在版图里，这时用等效电容代替仿真得到的对地电容；`drawn: claw` 表示只画了耦合端，这时两者相加。`mode` 必须写明，没有默认值。
 
@@ -195,10 +196,11 @@ subsystems: [...]                                           # 可选: 原样写�
 其他：
 
 - 版图里按频率确定长度的连线会自动登记为读出腔，不带负载的频率就是 `length:` 里给的 `f_r`，对应画出长度加两端等效长度。
+- λ/2 腔两端各接一个比特时，集总模型给不出正确的比特间耦合，`build(solve=True)` 在网格化之前报错。只能识别两端直接连到比特模板的连线（physics §8.1）。
 - `targets` 可以对 `resonators` 和 `readout` 里的量提 target。
 - `transmon_from_spectrum(f01, α)` 由频率和非谐性反推 `(E_C, E_J)`。
 
-测试：`test_physics.py::test_transmon_exact_levels_limits`、`::test_transmon_from_spectrum_inverts_exact_levels`、`::test_readout_chain_closed_form`、`::test_readout_chain_declarations_are_strict`、`test_flipchip.py::test_port_decay_of_a_floating_qubit_eliminates_the_common_mode`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_readout_resonator_generated_from_layout_and_checked`、`::test_feedline_port_gives_kappa_and_port_t1`
+测试：`test_physics.py::test_transmon_exact_levels_limits`、`::test_transmon_from_spectrum_inverts_exact_levels`、`::test_readout_chain_closed_form`、`::test_readout_chain_declarations_are_strict`、`::test_floating_island_loads_the_resonator`、`::test_half_wave_bus_coupling_is_outside_the_lumped_model`、`test_flipchip.py::test_port_decay_of_a_floating_qubit_eliminates_the_common_mode`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_readout_resonator_generated_from_layout_and_checked`、`::test_feedline_port_gives_kappa_and_port_t1`、`::test_half_wave_resonator_between_two_qubits_is_rejected`
 
 ### 4.4 用 template 生成版图
 
@@ -341,7 +343,7 @@ meta 文件里写了 `gates:` 时，`build(solve=True)` 在求出电路参数之
 下面几个脚本在 `tools/` 下，不属于 `build` 的流程，单独运行：
 
 - `tools/crosstalk_1q.py`：有 spectator qubit 时的单比特门（physics §15.2）。
-- `tools/eigen_check.py`：用 Palace 的 eigenmode 求解核对由静电结果算出的频率（physics §8.3）。
+- `tools/eigen_check.py`：用 Palace 的 eigenmode 求解核对由静电结果算出的频率（physics §8.3），包括带载片的倒装芯片。
 - `tools/gambetta2011.py`：逐图复现 Gambetta 等 2011。
 - `tools/codesign_check.py`、`tools/codesign_plot.py`：门误差闭环结果的前向核对与出图（physics §15.4）。
 - `tools/fixed_gate.py`：冻结脉冲参数后的前向核对，泄漏与偏离目标分开计算，避免大数相减；测试在 `test_drive.py`。

@@ -272,7 +272,7 @@ def _port_spec(spec) -> dict:
 class Layout:
     """已编译的版图: 可调用 (``geo_model(layout)`` 在当前 gmsh 模型里重放全部步骤),
     并带记账: ``qubits`` (生成的 circuit_model 条目), ``subsystems`` (谐振器长度),
-    ``inputs`` (全部输入文件, 供 manifest), ``ports``。"""
+    ``inputs`` (全部输入文件, 供 manifest), ``ports``, ``route_ends`` (路由 net → 两端各自所在实例的岛名集合)。"""
 
     def __init__(self, meta):
         if meta.layout_path is None:
@@ -297,6 +297,7 @@ class Layout:
         self.subsystems: list[dict] = []
         self.inputs: list[Path] = []
         self.ports: dict[str, Port] = {}
+        self.route_ends: dict[str, list[set[str]]] = {}
 
     def _add_input(self, path: Path | None) -> None:
         if path is None:
@@ -321,7 +322,8 @@ class Layout:
         self.names: set[str] = set()
         self.poses: dict[str, tuple] = {}
         self.used: set[str] = set()                     # 已被连接步骤消费的端口
-        self.ports = {}
+        self.islands: dict[str, set[str]] = {}          # 实例全名 → 它和子实例的岛名
+        self.ports, self.route_ends = {}, {}
         self.qubits, self.subsystems, self.inputs = [], [], [self.path]
         ctx = _Ctx(prefix=(), pose=_ID, layer_map=None, base_dir=self.path.parent,
                    tdirs=self.tdirs)
@@ -544,6 +546,9 @@ class Layout:
                 raise QuantumDslError(f"{where}: connect template with {len(islands)} islands "
                                       f"needs body: <island key>")
             comps[body] = net
+            self.route_ends[net] = [self.islands.get(ref.rsplit(".", 1)[0], set()) for ref, _ in ends]
+        for i in range(len(inst)):
+            self.islands.setdefault("_".join(inst[:i + 1]), set()).update(comps.values())
 
         out: dict[str, float] = {}
         new: list[int] = []

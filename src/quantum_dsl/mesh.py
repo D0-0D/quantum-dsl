@@ -67,7 +67,10 @@ class Mesh:
 def _require(mapping: dict, key: str, where: str) -> float:
     if key not in mapping:
         raise QuantumDslError(f"build_mesh: meta.{where}.{key} is required")
-    return float(mapping[key])
+    value = float(mapping[key])
+    if not math.isfinite(value):         # YAML 把 1e400 读成字符串, float() 溢出成 inf: 网格粗到没有意义, 或 gmsh 卡住
+        raise QuantumDslError(f"build_mesh: meta.{where}.{key} must be finite, got {mapping[key]!r}")
+    return value
 
 
 def build_mesh(source, meta, out) -> Mesh:
