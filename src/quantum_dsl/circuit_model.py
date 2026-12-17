@@ -25,7 +25,7 @@
   报错, 不当作接地 (v3 当作接地时丢掉过 25 MHz 中介耦合, C_Σ 错 1.70×)。
 
 * **无结导体** (2026-10-04, docs/physics.md §8.1) 必须显式声明处置, 否则照旧 raise:
-  ``floating`` = 电中性浮岛, 先 Schur 消元; ``ports`` = 外接负载 R 的导体 (馈线 / 驱动线),
+  ``floating`` = 电中性浮岛, 与共模 σ 一样是无源自由度, 在完整求逆里消去 (腔的 C_r 已经换好之后); ``ports`` = 外接负载 R 的导体 (馈线 / 驱动线),
   AC 接地后删行列, 但它与各模的互容 C_kp 留作衰减: ``Γ = ω²·Σ_p C_kp²·R_p / C_eff``;
   浮动元件的共模 σ 总电荷为零, 先全部消去再取 C_kp (跨在馈线上的耦合器由此把电压传给比特)
   (Göppl 2008 Eq. 14–21 的 Norton 等效, ωC_κR ≪ 1); ``resonators`` = 传输线谐振腔的集总 LC 节点:
@@ -435,7 +435,7 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
         resonators: dict 列表 ``{name, net, f_r (Hz, 画出那条线的裸频率), Z0 (Ω),
                     mode: quarter_wave|half_wave, drawn: full|claw (默认 full)}``。
         ports:      dict 列表 ``{name, net, R (Ω)}``: 外接负载的导体 (直通馈线从耦合点看是 Z0/2)。
-        floating:   net 名列表: 电中性浮岛, 先 Schur 消元。
+        floating:   net 名列表: 电中性浮岛, 总电荷为零, 消去后只留下它中介的电容。
 
     每个 label 必须被 **恰好一个** junction / resonator / port / floating 认领: 有遗漏就报错
     (当作接地处理会让 C_Σ 错到 1.70×)。
@@ -469,18 +469,11 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
     c_sym = [[0.5 * (maxwell_fF[i][jc] + maxwell_fF[jc][i]) for jc in range(n)]
              for i in range(n)]
 
-    # --- 无结导体 ①: floating = 电中性浮岛 → Schur 消元 (与 assemble 同一段代码) ------------
     floating = tuple(floating)
     bad = [f for f in floating if f not in labels]
     if bad or len(set(floating)) != len(floating):
         raise QuantumDslError(f"floating net(s) {bad or list(floating)} are not unique matrix labels "
                               f"(have: {', '.join(labels)})")
-    if floating:
-        from .assemble import assemble
-        red = assemble([{"name": "chip", "labels": labels, "maxwell_fF": c_sym}],
-                       keep=[lab for lab in labels if lab not in floating])
-        labels, c_sym = red.labels, [list(r) for r in red.maxwell_fF]
-        n = len(labels)
 
     idx = {lab: i for i, lab in enumerate(labels)}
     claimed: dict[int, str] = {}      # Maxwell 行 → 认领者 (结 / 腔 / port 共用一张表)
@@ -500,6 +493,10 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
             raise QuantumDslError(f"{what} name {name!r} must be a unique non-empty string "
                                   f"(qubits / resonators / ports share one namespace)")
         names_seen.add(name)
+
+    # --- 无结导体 ①: floating = 电中性浮岛 (无源列, 与共模 σ 一起消去)。不能在这里先消元: 那样腔经浮岛到地的串联电容
+    # 会并进腔的对地电容, 下面 drawn: full 用 C_r 换对地电容时被一起丢掉, 腔频偏高 -------------------
+    float_idx = [claim(f, "floating") for f in floating]
 
     # --- 无结导体 ②: ports = 外接负载 → AC 接地 (删行列), 互容留给衰减率 ----------------------
     port_mut: list[tuple[float, list[float]]] = []    # (R Ω, 每行对该 port 的互容 fF)
@@ -535,7 +532,7 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
                 f"the coupling claw is drawn, declare drawn: claw", stacklevel=2)
         res_parsed.append((name, rs["net"], row_r, c_r, l_r, z0, f_bare, ratio, rs["mode"]))
 
-    node_idx: list[int] = []          # 子矩阵行 → Maxwell 行 (结岛按 junction 序, 再接腔)
+    node_idx: list[int] = []          # 子矩阵行 → Maxwell 行 (结岛按 junction 序, 再接腔, 最后是浮岛)
     parsed: list[tuple[str, tuple[str, ...], float]] = []
     for j in junctions:
         if not isinstance(j, dict):
@@ -550,7 +547,7 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
         for island in islands:
             node_idx.append(claim(island, f"junction {name!r}"))
         parsed.append((name, islands, _junction_e_j_joule(j)))
-    node_idx += [r[2] for r in res_parsed]
+    node_idx += [r[2] for r in res_parsed] + float_idx
 
     # physics.md §10 #7: 每个 label 都要有归属。
     unclaimed = [lab for i, lab in enumerate(labels) if i not in claimed]
@@ -563,11 +560,11 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
 
     sub = [[c_sym[a][b] for b in node_idx] for a in node_idx]
 
-    # φ = B ξ, ξ = (θ_0..θ_{nq-1}, 腔…, σ…): 接地单岛 / 腔 → 选择列; 浮动双岛 →
+    # φ = B ξ, ξ = (θ_0..θ_{nq-1}, 腔…, σ…, 浮岛…): 接地单岛 / 腔 / 浮岛 → 选择列; 浮动双岛 →
     # φ_a = σ+θ/2, φ_b = σ−θ/2。全接地时 B = 单位阵 → C' 与 C_S 逐位相同。
     n_theta = len(parsed)
     n_res = len(res_parsed)
-    n_sigma = sum(1 for _, islands, _ in parsed if len(islands) == 2)
+    n_sigma = sum(1 for _, islands, _ in parsed if len(islands) == 2) + len(float_idx)    # 无源自由度: 共模与浮岛
     n_cols = n_theta + n_res + n_sigma
     b_mat = [[0.0] * n_cols for _ in node_idx]
     row = 0
@@ -585,12 +582,14 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
             sigma_col += 1
     for k in range(n_res):
         b_mat[row + k][n_theta + k] = 1.0
+    for k in range(len(float_idx)):
+        b_mat[row + n_res + k][sigma_col + k] = 1.0
 
     cprime = _congruence(sub, b_mat)                 # fF
     cinv = _invert_matrix(                           # F⁻¹, 含 σ 块
         [[v * _F_PER_FF for v in r] for r in cprime])
 
-    # 各模对每个 port 的互容 (fF)。共模 σ 没有电感、总电荷为零, 与 C' 一起做 Schur 消元:
+    # 各模对每个 port 的互容 (fF)。共模与浮岛 (都记作 σ) 没有电感、总电荷为零, 与 C' 一起做 Schur 消元:
     # c̃_k = c_k − C'_kσ·C'_σσ⁻¹·c_σ。只消 σ, 其余结模与腔仍是动力学自由度 (经它们的衰减是 Purcell, 另算)。
     n_dyn = n_theta + n_res
     port_modes: list[tuple[float, list[float]]] = []

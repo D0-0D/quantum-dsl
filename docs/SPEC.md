@@ -183,7 +183,7 @@ subsystems: [...]                                           # 可选: 原样写�
 
 没有结的导体（读出腔、feedline、孤立金属）必须在 meta 文件里说明怎么处理，不说明就报错。`solve_circuit_model(..., resonators, ports, floating)` 支持三种处理方式（physics §8.1）：
 
-- `floating`：孤立金属，用 Schur 消元消去。
+- `floating`：孤立金属，按总电荷为零消去。它给读出腔增加的对地负载计入腔频。
 - `ports`：接外部线路的 port，交流上接地。它与比特之间的电容决定比特经这个 port 的衰减率 `Γ = ω²ΣC_kp²R / C_eff`。floating 比特的 C_kp 先按总电荷为零消去共模。
 - `resonators`：读出腔，按传输线的等效 LC 电路处理。`drawn: full` 表示整条腔都画在版图里，这时用等效电容代替仿真得到的对地电容；`drawn: claw` 表示只画了耦合端，这时两者相加。`mode` 必须写明，没有默认值。
 
@@ -199,7 +199,7 @@ subsystems: [...]                                           # 可选: 原样写�
 - `targets` 可以对 `resonators` 和 `readout` 里的量提 target。
 - `transmon_from_spectrum(f01, α)` 由频率和非谐性反推 `(E_C, E_J)`。
 
-测试：`test_physics.py::test_transmon_exact_levels_limits`、`::test_transmon_from_spectrum_inverts_exact_levels`、`::test_readout_chain_closed_form`、`::test_readout_chain_declarations_are_strict`、`test_flipchip.py::test_port_decay_of_a_floating_qubit_eliminates_the_common_mode`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_readout_resonator_generated_from_layout_and_checked`、`::test_feedline_port_gives_kappa_and_port_t1`
+测试：`test_physics.py::test_transmon_exact_levels_limits`、`::test_transmon_from_spectrum_inverts_exact_levels`、`::test_readout_chain_closed_form`、`::test_readout_chain_declarations_are_strict`、`::test_floating_island_loads_the_resonator`、`test_flipchip.py::test_port_decay_of_a_floating_qubit_eliminates_the_common_mode`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_readout_resonator_generated_from_layout_and_checked`、`::test_feedline_port_gives_kappa_and_port_t1`
 
 ### 4.4 用 template 生成版图
 

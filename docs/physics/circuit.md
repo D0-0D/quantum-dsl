@@ -96,15 +96,15 @@ g 的公式取了绝对值，只适合报告耦合强度。写含多条耦合路
 
 | 声明 | 含义 | 输出 |
 |---|---|---|
-| `floating: [X]` | 电中性的 floating 导体，用 Schur 补消去 | 它中介的互容并入其余节点 |
+| `floating: [X]` | 电中性的 floating 导体，按总电荷为零消去 | 它中介的互容并入其余节点 |
 | `ports: [{name, net, R}]` | 外接负载电阻 R 的导体，交流接地 | 各模的衰减率 Γ |
 | `resonators: [{name, net, f_r, Z0, mode, drawn}]` | 传输线谐振腔，作为一个 lumped LC 节点 | f_r、κ、g_qr、χ、Purcell 寿命 |
 
-`floating` 的消去与 `assemble` 用的是同一段代码。`ports` 的导体从矩阵中删去行列，但它与其余节点 k 的互容 C_kp 保留下来计算衰减。
+`floating` 的导体没有电感，总电荷为零，与 floating transmon 的共模一起在完整求逆时消去，结果等于 Schur 补。`ports` 的导体从矩阵中删去行列，但它与其余节点 k 的互容 C_kp 保留下来计算衰减。
 
 `resonators` 的等效参数是 `(C_r, L_r) = resonator_lumped_lc(f_bare, Z0, mode)`，f_bare 是腔的裸频率。`drawn` 说明网格里画了多少：
 
-- `drawn: full`（默认）表示画了整条线。此时用 C_r 替换有限元算出的对地电容（电容矩阵该行之和），互容全部保留。
+- `drawn: full`（默认）表示画了整条线。此时用 C_r 替换有限元算出的对地电容（电容矩阵该行之和），互容全部保留，包括到 floating 导体的互容。替换在消去 floating 导体之前进行：腔经 floating 导体到地的串联电容是线以外的负载，要留在腔的 C_eff 里。先消去再替换会丢掉它，7 GHz 的 λ/2 腔每 1 fF 约偏高 5 MHz，λ/4 腔约 10 MHz。
 - `drawn: claw` 表示只画了 coupling claw。此时 C_r 叠加到有限元的对地电容上。
 
 ⚠ λ/4 谐振器的接地短路端在静电计算里会把整个腔并到地上。静电网格里的腔必须是**开路的 floating 导体**：短路端不画，或只画 coupling claw。

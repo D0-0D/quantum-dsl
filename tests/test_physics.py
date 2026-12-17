@@ -364,6 +364,27 @@ def test_readout_chain_closed_form():
         7.0 * math.sqrt(cr / ((85.1 * (cr + 907.0) - 25.0) / 85.1)), rel=1e-12)
 
 
+@pytest.mark.parametrize("mode", ["half_wave", "quarter_wave"])
+def test_floating_island_loads_the_resonator(mode):
+    """浮岛 X 夹在腔的开路端与地之间, 相当于端部多一个串联电容 C_RX·C_XG/(C_RX + C_XG)。参考值 = 传输线端部接这个电容时
+    精确的共振频率 (Y_in + iωC = 0)。先消浮岛、再用 C_r 换对地电容会丢掉它, λ/2 偏高 12 MHz, λ/4 偏高 24 MHz。"""
+    from scipy.optimize import brentq
+    from quantum_dsl import resonator_lumped_lc, solve_circuit_model
+    f0, z0, c_rx, c_xg = 7.0e9, 50.0, 5.0, 5.0
+    load = c_rx * c_xg / (c_rx + c_xg) * 1e-15
+
+    def y_end(f):                                            # 远端: λ/2 开路, λ/4 短路
+        th = math.pi * f / f0 / (1 if mode == "half_wave" else 2)
+        return (math.tan(th) if mode == "half_wave" else -1 / math.tan(th)) / z0 + 2 * math.pi * f * load
+    want = brentq(y_end, 0.9 * f0, f0 * (1 - 1e-9)) / 1e9
+    line = 2 * resonator_lumped_lc(f0, z0, mode)[0] * 1e15   # 线的静电容
+    c = [[85.0, 0.0, 0.0], [0.0, line + c_rx, -c_rx], [0.0, -c_rx, c_rx + c_xg]]
+    (r,) = solve_circuit_model(("Q", "R", "X"), c, [{"name": "Q", "islands": ["Q"], "L_J": 12e-9}], floating=["X"],
+                               resonators=[{"name": "R1", "net": "R", "f_r": f0, "Z0": z0, "mode": mode}]).resonators
+    assert r.f_r_GHz == pytest.approx(want, abs=1e-3) and want < 6.99
+    assert r.C_gnd_fem_over_tl == pytest.approx(1.0, rel=1e-12)
+
+
 def test_readout_chain_declarations_are_strict():
     """契约「读出链路」: 无结导体必须显式声明处置; mode 无默认; 一个导体只能有一种处置; floating = Schur。"""
     from quantum_dsl import QuantumDslError, solve_circuit_model
