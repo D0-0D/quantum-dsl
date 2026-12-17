@@ -1,8 +1,8 @@
 # 语法参考：`.geo`、`*.meta.yaml`、`*.layout.yaml` 与 template
 
-本文是输入文件的语法参考，供写 layout、写 `*.meta.yaml`（下称 meta 文件）和写 template 的人查阅，每个语法元素配一段说明和一个最小片段。字段背后的物理见 [`physics.md`](physics.md)，其中读出电路在 §8.1，分 block 与拼装在 §11，门仿真在 §15。字段的加载与校验代码在 `src/quantum_dsl/meta.py`、`geo.py`、`layout.py`、`mesh.py`、`gds.py`、`palace.py`；例子都可以运行，见 [`../examples/`](../examples/README.md)。
+本文是输入文件的语法参考，供写 layout、写 `*.meta.yaml`（下称 meta 文件）和写 template 的人查阅，每个语法元素配一段说明和一个最小片段。字段背后的物理见 [`physics.md`](physics.md)，其中读出电路在 §8.1，分 block 与拼装在 §11，门仿真在 §15。例子都可以运行，见 [`../examples/`](../examples/README.md)。
 
-程序在求解之前检查输入。未知的键、拼错的枚举值、漏赋值的输出变量、没有归到任何导体的面、没人连接的 port、短路、NaN，都会抛出异常并说明原因，按错误信息修改输入即可。
+输入有问题时程序抛出异常并说明原因，按错误信息修改即可。几何方面的错误（漏赋值的输出变量、没有归到任何导体的面、没人连接的 port、短路）和大部分键名错误在求解之前就会报出来。有两个例外，见 §3 开头。
 
 ---
 
@@ -22,7 +22,7 @@
 
 如果想在用 template 拼成的 layout 上手写一点微调，做法不是在 meta 文件里再加一个 `geo:`，而是在 layout 里加一个 `geo:` 步骤（§4.1）。这样微调和 template 落在同一个 gmsh 模型里，步骤顺序、只增不改的规则、短路检查都能覆盖到它。meta 文件这一层只接受一个几何入口。
 
-走 layout 路线时，layout 程序（`layout.py`）还会自动生成一部分 Layer-1 内容：template 里的结自动进入 `circuit_model.qubits`，定长 route 自动进入 `subsystems`（§4.6）。
+走 layout 路线时，layout 程序（`layout.py`）还会自动生成一部分 Layer-1 内容：template 里的结自动进入 `circuit_model.qubits`，按波长定长的 route 自动进入 `circuit_model.resonators`，全部定长 route 都记入 `subsystems`（§4.6）。
 
 整条处理流程如下：
 
@@ -32,7 +32,7 @@
 
 其中 LOM（lumped oscillator model）是由逆电容矩阵构造的集总电路模型。
 
-电容矩阵（C 矩阵）的行列标签就是 Physical 名的 component 段。一个 component 对应一块连通的金属导体，也就是电路里的一个 net。全流程都靠这个导体名把几何、电容矩阵和电路模型对应起来。
+Physical 名的 component 段就是导体名。一个 component 对应一块连通的金属导体，也就是电路里的一个 net。几何、电容矩阵（C 矩阵）和电路模型都靠它对应起来。
 
 ## 2. `.geo` 作者约定
 
@@ -41,7 +41,7 @@
 ### 2.1 基本规则
 
 - 使用 OpenCASCADE 内核：第一行写 `SetFactory("OpenCASCADE");`。
-- 单位是 µm：所有坐标就是微米，不做任何缩放。GDS 也按 µm 原样输出。唯一一处从 µm 到 m 的换算在 Palace config 的 `Model.L0`。
+- 单位是 µm：所有坐标就是微米，不做任何缩放。GDS 也按 µm 原样输出。
 - 只画金属面，即 2D 的 `Plane Surface`、`Rectangle`、`Disk` 或布尔运算的结果。都画在 z = 0 平面里。z = 0 是芯片表面，衬底在 z < 0，airbox 由 meta 文件生成。倒装芯片中载片上的金属同样画在 z = 0，高度由层表的 `z_um` 给出（§3.2）。
 - 每个有含义的面挂一个 Physical Surface，名字分四段：
 
@@ -121,7 +121,7 @@ Physical Surface("ground::1::GND::sheet") = { gnd };
 
 | 库 | 宏 | 入参 | 输出 | 用在哪 |
 |---|---|---|---|---|
-| `examples/qlib.geo` | `PAD` `POLY` `XMON` `CPW` `JUNCTION` `GROUND_CUTOUT` `GROUND_POCKET` `COUPLER` | 不带前缀的全局变量 `cx, cy, w, h, x1, …` | 面 tag 写进 `sret`（XMON 另外把 moat 写进 `mret`） | 手写 `.geo`（`sung_2021_device` 例子） |
+| `examples/qlib.geo` | `PAD` `POLY` `XMON` `CPW` `JUNCTION` `GROUND_CUTOUT` `GROUND_POCKET` `COUPLER` | 不带前缀的全局变量 `cx, cy, w, h, x1, …` | 面 tag 写进 `sret`（XMON 另外把 moat 写进 `mret`） | 手写 `.geo`（`sung_2021_*` 例子） |
 | `examples/lib/cpw_macros.geo` | `LIB_CPW` `LIB_CPW_ARC` `LIB_CPW_MEANDER` | `_lib_x1, _lib_w, …` | `_lib_s` / `_lib_faces()` / `_lib_len` / `_lib_mlen` | template `.geo`（`cpw_meander` / `cpw_route` / `disc_transmon` / `readout_claw`） |
 
 ```geo
@@ -135,7 +135,7 @@ Physical Surface("metal::1::QB1_t::pad") = { sret };
 
 - `Include` 的路径相对于“被包含文件所在目录”解析。两套库都带 include guard（`_QLIB_INCLUDED` / `_CPW_MACROS_INCLUDED`），可以安全地多次 Include。
 - ⚠ **`Call X;` 必须独占一行。** gmsh 解析器会在宏体执行之前，把同一行里 `Call` 后面的语句先处理掉。例如 `Call PAD; s = sret;` 会报 "Unknown variable 'sret'"。
-- ⚠ gmsh 的 Macro 和变量都是进程级全局的，而且本项目的 gmsh 会话从不 finalize（见 `_gmsh.py`）。由此有两条要求：
+- ⚠ gmsh 的 Macro 和变量都是进程级全局的，而且本项目的 gmsh 会话从不关闭（[`architecture.md`](architecture.md) §7）。由此有两条要求：
   - 两套库不能有同名的宏。`qlib` 的 `CPW` 与 `lib` 的 `LIB_CPW` 因此用了不同的名字。重名会报 "Redefinition of function"，整个会话随之不可用。
   - 自己写 template 宏库时，请照 `LIB_` / `_lib_` 前缀命名。不带前缀的入参会一直留到后面的手写步骤里，只要漏设一个，就会读到上一个实例留下的旧值，而且不报错。
 
@@ -153,14 +153,19 @@ Physical Surface("metal::1::QB1_t::pad") = { sret };
 ⚠ 分 block 时的限制（`extract.blocks`）：
 
 - 从手写 `.geo` 派生 `block_<name>.geo` 时，程序只按行过滤 `Physical Surface("…")` 语句，`//` 注释里的不算。几何语句原样保留。名字被删掉的面成为没有归属的面，由 `build_mesh` 清掉。
-- 含 `Include` 的 layout 分 block 时，block 文件必须与源文件在同一目录，`Include` 才能解析。
+- 源文件里有 `Include` 时，`build()` 的输出目录必须就是源文件所在目录，否则派生的 block 文件找不到被包含的文件。
 - layout 路线不派生 `.geo`，而是直接在模型内按 component 过滤（§3.3）。
 
 ## 3. `*.meta.yaml` 字段参考
 
-这一节逐个说明 meta 文件的字段。每个要跑仿真的人都要写这个文件。§3.5 和 §3.6 是可选功能，只有做 layout 优化或门仿真时才需要看。
+这一节逐个说明 meta 文件的字段。每个要跑仿真的人都要写这个文件。§3.5 到 §3.7 是可选功能，只有做 layout 优化、门仿真或门误差闭环时才需要看。
 
-顶层只允许下面 15 个键。出现别的键（比如拼错）会直接报错：`schema` `geo` `layout` `layers` `materials` `airbox` `mesh` `solver` `gds` `circuit_model` `extract` `subsystems` `targets` `tune` `gates`。
+顶层只允许下面 16 个键：`schema` `geo` `layout` `layers` `materials` `airbox` `mesh` `solver` `gds` `circuit_model` `extract` `subsystems` `targets` `tune` `gates` `codesign`。
+
+出现别的键（比如拼错）会报错。`layers`、`circuit_model`、`solver`、`materials.carrier`、`targets`、`tune`、`gates`、`codesign` 内部的键也会检查。有两个例外：
+
+- ⚠ `materials.substrate`、`airbox`、`mesh`、`gds`、`extract.blocks[]`、`circuit_model.qubits[]` 和其中的 `squid` 里多写或拼错的键会被忽略。必填的键缺了仍然报错，可选的键（例如 `squid.flux`、`gds` 的 `datatype`）拼错时用默认值，没有提示。
+- ⚠ `circuit_model` 各条目的键和取值（例如读出腔的 `mode`），以及每个导体是否都有归属，要到求出电容矩阵之后才检查。
 
 ### 3.1 基本结构（`examples/two_pads.meta.yaml`）
 
@@ -249,6 +254,8 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
 | `tune.knobs[]` | `{param: Q1.arm_L, target: Q1.anharmonicity_exact_MHz, law: -1, bounds: [150, 500]}` | 写了 `tune` 就必填 | 按 target 优化 layout 时的 knob（§3.5）。每个参数对准一条 targets 核对项 |
 | `tune.max_iter` / `tune.damping` | int / (0, 1] | 可选，默认 8 / 1 | 电磁仿真轮数的上限；步长阻尼 |
 
+`gates` 和 `codesign` 的键分别见 §3.6 和 §3.7。
+
 各字段的补充规则：
 
 - `geo` / `layout`：
@@ -295,14 +302,14 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
 - `circuit_model.qubits[].E_J`：加载后以 Hz 存放，`build` 接入电路模型时再乘以 h。
 - `circuit_model.qubits[].squid`：`flux` = Φ/Φ₀，无量纲，默认 0。`E_J1`、`E_J2` 两支都必填。
 - `circuit_model.resonators[]`：
-  - `f_r` 是“画出来的那条线”的裸频率。
+  - `f_r` 是整条线不带负载的裸频率。`drawn: full` 时，端部焊盘的对地电容要折算成长度算进线长（physics §8.1）。
   - `mode` 必填，没有默认值，因为 λ/4 与 λ/2 的 C_r 相差 2 倍。
   - `drawn: full`（默认）表示网格里画的是整条线，此时用 C_r 换掉该 net 由有限元算出的对地电容。
   - `drawn: claw` 表示只画了 coupling claw，此时 C_r 叠加在有限元结果上。
   - layout 里带 `length: {mode: quarter_wave|half_wave}` 的 route 会自动生成一条谐振腔条目：
     - name = route 步骤名；
     - net = route 的 net；
-    - f_r = 目标频率 × 总长 / 画出的长度；
+    - f_r = `length:` 里给的 `f_r`，对应画出长度加两端等效长度；
     - Z0 = 由同一组截面参数算出的特性阻抗。
   - 自动生成的条目如果与 meta 文件里的同名条目并存，二者必须逐字段一致。
 - `circuit_model.ports[]`：
@@ -343,11 +350,7 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
 
 #### `targets:` 的核对结果
 
-- `build(solve=True)` 会在整个芯片的 `results.yaml` 里追加 `validation` 段。每项包含 expected、actual、deviation（= 实测/期望 − 1）和 pass。
-- 某项没达标时发 `UserWarning`，不报错。
-- qubit 名拼错会在划分网格之前报错。
-- 用 `blocks=` 按 block 求解时不做核对。
-- 例子见 `examples/sung_2021_device.meta.yaml` 文末。
+核对结果写进整个芯片的 `results.yaml` 的 `validation` 段，没达标只告警、不报错。格式和规则见 [`SPEC.md`](SPEC.md) 的「targets」。例子见 `examples/sung_2021_device.meta.yaml` 文末。
 
 #### meta 文件与 layout 生成的 qubit 条目如何合并
 
@@ -356,17 +359,12 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
 #### 单位解析规则（`units.py`）
 
 - 长度类的键以 `_um` 后缀命名，直接写数，单位就是 µm。
-- 带量纲的量（`L_J` / `E_J*`）必须带单位，如 `nH` `pH` `fF` `GHz` `MHz`…，SI 词头支持 f…T。
+- 带量纲的量（`L_J`、`E_J*`、`f_r`、`Z0`、`R`、门时长等）必须带单位：`H` `F` `Hz` `Ohm` `s`，前面可加 SI 词头 f…T，如 `nH`、`GHz`、`ns`。
 - 不带单位的 `10` 会被拒绝，因为一个裸数没有量纲。
 
 #### 读出电路的输出
 
-layout 里有腔时，`results.yaml` 的 `hamiltonian` 多出两段：
-
-- `resonators`：每个腔的等效电容 C_r、等效电感 L_r、特性阻抗 Z0、裸频率与加负载后的频率 f_r、线宽 κ/2π，以及自检比 `C_gnd_fem_over_tl`（有限元对地电容与传输线电容之比）。
-- `readout`：每对 qubit 与腔的耦合比 β、耦合强度 g、色散位移 χ 和 Purcell 限制的 T1。
-
-qubit 条目另外多出 `f01_exact_GHz` / `anharmonicity_exact_MHz`（在电荷基下精确对角化得到）和 `T1_port_us`。
+电路里有读出腔时，`results.yaml` 的 `hamiltonian` 多出 `resonators` 和 `readout` 两段。字段清单见 [`architecture.md`](architecture.md) §6，含义见 [`SPEC.md`](SPEC.md) 的「读出链路」。
 
 ### 3.3 分 block（`examples/two_pads_blocks.meta.yaml`）
 
@@ -379,7 +377,7 @@ extract:
 
 分 block 指把芯片拆成几个 block、每个 block 单独做静电求解。规则如下：
 
-- 默认的 `build(m, out)` 会给整个芯片和每一 block 都生成网格与 config。
+- 默认的 `build(m, out)` 会给整个芯片和每一 block 都生成网格与 config；加 `solve=True` 时只求解整个芯片。
   - 手写路线派生出 `block_<name>.geo/.msh/.json`。
   - layout 路线不派生 `.geo`。`Layout.for_block` 在模型内只给 block 内的 component 挂名，其余的面没有归属，被 `build_mesh` 删掉。
   - 每个 block 的 Palace 输出目录是 `postpro_block_<name>`。
@@ -391,7 +389,7 @@ extract:
 - 分 block 时要遵守的检查规则：有意让它们直接耦合的一对导体，必须出现在同一个 block 里。跨 block 的直接互容在拼装后的模型里必然是零（见 physics.md §11）。
   - 给整个芯片建网格时，`build()` 会对“几何上邻近（bbox 间距 < `airbox.side_um`）却从不在同一个 block 里出现”的导体对发 `UserWarning`。
   - two_pads 的 A 与 B 相距 80 µm，就会触发这个告警。
-  - `chen_2025_3x3` 有 24 条耦合器–耦合器告警。这些告警反映的是真实情况，而且是有意这样设计的：它沿用论文补充材料的做法，把每组“比特–耦合器–比特”单独拿出来计算，本来就不含耦合器之间的直接互容。所以这些告警不屏蔽。
+  - `chen_2025_3x3` 有 24 条耦合器–耦合器告警。它沿用论文补充材料的做法，把每组“比特–耦合器–比特”单独计算，本来就不含耦合器之间的直接互容，所以这些告警属实。
 - ⚠ 一个 block 会把 block 外的全部面都删掉，包括 block 内导体伸到 block 外的 claw 和 paddle。因此对地电容项会系统性偏低。`chen_2025_3x3` 里这一偏差的大小见 physics.md §13。
 
 ### 3.4 与论文对照的例子的 meta 文件（`examples/sung_2021_device.meta.yaml`）
@@ -444,7 +442,7 @@ tune:
 - 第 0 步：某个 qubit 同时有 `f01_exact_GHz` 与 `anharmonicity_exact_MHz` 两个目标时，程序先用 `transmon_from_spectrum` 的解析式反推出 (C_Σ*, E_J*)。结参数从 E_J* 起步。这两个值记在 `tune.yaml` 的 `closed_form` 里。这样在画几何之前就知道 C_Σ 需要多大。
 - 带衰减通道的例子是 `examples/xmon_feedline_tune.meta.yaml`：`cpw_route` 画的 λ/2 读出腔、`feed_tap` 焊盘和 `pad` feedline，共五个 knob，其中一个用 `T1.tap_h` 调 `R1.kappa_MHz`。
 - 两比特加复用读出的例子是 `examples/xmon_pair_tune.meta.yaml`：11 个 knob，调 g_qq 的参数是 `Q1.at.1`。
-- `tol` 要高于 remeshing noise 的水平。几何参数每轮都会重新划分网格，同一个几何做亚 µm 平移后重新求解，结果的散布就是 `tol` 的下限。在演示用的粗网格（最大尺寸 200 µm、导体边缘处 20 µm）上，腔线宽 κ 的标准差约 5 %，色散位移 χ 的标准差约 3 %。
+- `tol` 要高于 remeshing noise 的水平。几何参数每轮都会重新划分网格，同一个几何重新划分网格后结果会有散布，`tol` 应不小于它的两倍标准差。粗网格上各量的实测散布见 physics §8.1。
 - 只支持 layout 路线，因为 knob 是 layout 步骤上的键。只能调顶层步骤的 template 参数，嵌套 template 内部的参数不行。
 
 ### 3.6 门仿真 `gates:`（`examples/xmon_pair.meta.yaml`，要 `pip install -e '.[gates]'`）
@@ -460,11 +458,11 @@ gates:
 | 键 | 取值 | 必填 | 说明 |
 |---|---|---|---|
 | `name` | str | 必填 | 各个门的名字必须唯一。results 的 `gates` 段按它列出 |
-| `kind` | `x_drag` 或 `cr` | | 允许出现哪些键，按 kind 查。`x_drag` 没有 `ramp` |
-| `qubit` / `control` + `target` | qubit 名 | | `x_drag` 用 `qubit`；`cr` 用 `control` 和 `target`，两个名字必须不同 |
+| `kind` | `x_drag` 或 `cr` | 必填 | 允许出现哪些键，按 kind 查。`x_drag` 没有 `ramp` |
+| `qubit` / `control` + `target` | qubit 名 | 必填 | `x_drag` 用 `qubit`；`cr` 用 `control` 和 `target`，两个名字必须不同 |
 | `t_gate` | 时长字符串，如 `20ns` / `0.24us` | 必填 | 门的时长。只接受时间量纲 |
 | `ramp` | 时长字符串 | 可选，默认 `20ns` | `cr` flat-top pulse 两端的 cos ramp |
-| `levels` | int ≥ 3 | 可选，默认 5 | 每个 transmon 保留的本征态数。|2⟩ 用来承载泄漏 |
+| `levels` | int ≥ 3 | 可选，默认 5 | 每个 transmon 保留的本征态数，至少含 \|2⟩ 才能算泄漏 |
 | `drag_gamma` | bool | 可选，默认不写 | 仅用于 `x_drag`：把时变失谐 γ 也作为待标定量 |
 | `max_error` | (0, 1) 之间的数 | 可选 | 门误差预算。给了以后结果里多一个 `pass` |
 
@@ -479,8 +477,7 @@ gates:
 运行方面的说明：
 
 - `build(solve=True)` 在整个芯片的 `results.yaml` 里追加 `gates` 段，位置在 `validation` 之后。用 `blocks=` 按 block 求解时不跑门仿真，只发告警。`tune` 的各轮不跑，只在最终版 results 上跑一次。`converge` 的各档也不跑。
-- 没装 `.[gates]` 时，`build(solve=True)` / `tune` 在划分网格之前就报错。
-- results.yaml（`tune` 还有 tune.yaml）先写到磁盘，再跑门仿真。所以门仿真阶段出错不会丢掉有限元结果。
+- 没装 `.[gates]` 时，`build(solve=True)` / `tune` 在划分网格之前就报错。门仿真阶段出错不会丢掉已写盘的有限元结果。
 - 门误差里看不到静态 ZZ，因为 CR 门误差的定义允许在门前后加任意的单比特修正。ZZ 在 `hamiltonian.couplings[].zz_MHz` 里。想约束它，就把它写进 `targets.couplings`。
 - 已经有 results 时不必重跑有限元：`quantum_dsl.simulate_gates(yaml.safe_load(open(".../results.yaml"))["hamiltonian"], load_meta(m).gates)`。
 - 只演化门涉及的比特，spectator qubit 和读出腔不参与，也不含退相干。计算条件、精度对照与具体数字见 physics §15。
@@ -517,7 +514,7 @@ codesign:
 
 `targets:` 里必须有两个比特的 `f01_exact_GHz`、`anharmonicity_exact_MHz` 和它们的 `g_MHz`，`tune:` 里要有对应的 knob，因为优化改写的就是这五个数。其余 target（读出、`T1_port_us`）保持不变。
 
-运行：`codesign(meta, out, workers=N)`。标定、粗扫和器件优化都用 N 个进程，所以调用脚本要写 `if __name__ == "__main__":`。中断后用 `resume=True` 续跑，已有 `tune.yaml` 的轮次不重新求解。
+运行：`codesign(meta, out, workers=N)`。标定、粗扫和器件优化都用 N 个进程，所以调用脚本要写 `if __name__ == "__main__":`。中断后用 `resume=True` 续跑，已有 `tune.yaml` 的轮次不重新求解。输出文件见 [`SPEC.md`](SPEC.md) 的「门误差闭环」。
 
 ## 4. layout 与 template（`*.layout.yaml`，schema `quantum-dsl/layout/1`）
 
@@ -544,14 +541,15 @@ codesign:
 - `examples/two_pads.layout.yaml`：与手写的 `two_pads.geo` 完全等价。
 - `examples/xmon_readout.layout.yaml`：template、手写、定长 route、平面地都用到了。
 - `examples/chen_2025_3x3.layout.yaml`：9 比特加 12 耦合器的阵列，flip-chip，芯片上没有地。
+- `examples/xmon_pair_xy.layout.yaml`：两个 Xmon，各带控制线和读出腔，引线焊盘用 `launch`。
 
 template 库在 `examples/lib/`：
 
 | template | 说明 |
 |---|---|
 | `pad` | 矩形焊盘 |
-| `xmon` | 接地 Xmon。`ro: 1` 画读出桨；`xy: 1` 画控制线的开路端（占北臂端，结移到西臂端） |
-| `launch` | 引线焊盘，渐变到 CPW 宽度，只有 external face |
+| `xmon` | 接地 Xmon。`ro`（默认 1）画读出桨；`xy`（默认 0）画控制线的开路端，占北臂端，结移到西臂端 |
+| `launch` | 引线焊盘，渐变到 CPW 宽度，port 是 `P`。只有 external face |
 | `cpw_meander` | 连接型，定长 meander CPW |
 | `cpw_route` | 连接型，带自动 routing（`planner: cpw`）。两个 port 不必正对；可以横平竖直地走、用拼接的区域、走自由角度 |
 | `feed_tap` | 读出腔接直通 feedline 用的耦合焊盘，只有 external face |
@@ -617,7 +615,7 @@ template 的查找方式：对 `templates` 里的每个目录，依次找 `<dir>
   - 嵌套时，值可以写父 template 的槽位名。
 - `E_J` / `L_J` / `squid`：给出后，这个实例自动进入 `circuit_model.qubits`（§4.6）。
 - `length`：
-  - 按波长定长：`{mode: quarter_wave | half_wave, f_r: 7GHz, film_nm: 200}`。波长由 `cpw.guided_wavelength` 算出：中心导体宽取 port 宽，缝宽取 template 参数 `gap`，衬底介电常数与厚度取自 meta 文件。
+  - 按波长定长：`{mode: quarter_wave | half_wave, f_r: 7GHz, film_nm: 200}`。三项都必填，template 还要有参数 `gap`。波长由 `cpw.guided_wavelength` 算出：中心导体宽取 port 宽，缝宽取 `gap`，介电常数与厚度取线所在的那一片芯片（`materials.substrate` 或 `materials.carrier`）。
   - 按固定长度：`{mode: fixed, L: 900um}`。不带单位的数按 µm 理解。
   - `fixed` 的 `L` 就是画出的中心线长度，直接写进 template 变量 `L`。按波长定长时，先从目标长度减去两端 port 的等效长度 `leq` 再写入。
   - template 必须用 `outputs.length` 把实际画出的长度报回来。它与目标不符时报错。
@@ -628,7 +626,6 @@ template 的查找方式：对 `templates` 里的每个目录，依次找 `<dir>
   - 矩形之间的缝隙就是障碍。L 形拐角落在缝隙里时，path 会自动绕开。
   - template 参数 `n_legs: 0`（自动决定腿数）必须配合 `region` 使用。
   - 不是 planner 的 template 写 `region` 会报错。
-  - 设计稿见 [`design/auto-route.md`](design/auto-route.md)。
 - `axis`：
   - 写数值时，表示 Manhattan routing 的基准角度，单位 deg。默认 0 就是横平竖直；`axis: 45` 让全部直段走 45° / 135°。
   - 写 `free` 时，用 Dubins path 走自由角度，route 可以是斜的。
@@ -638,7 +635,7 @@ template 的查找方式：对 `templates` 里的每个目录，依次找 `<dir>
   - 可选的 `frame: <实例全名>`：在该实例的局部坐标下画。
   - `ports:`：用输出变量声明 port，必须带 `net:`。
   - `etch:`：声明蚀刻工具面的面表。
-  - `layers: <芯片层 id>`：指明蚀刻面在哪一层。本步骤挂名的面不止一层时必填。层不在层表里会报错。
+  - `layers: <芯片层 id>`：指明蚀刻面在哪一层。本步骤挂名的面不止一层，或者没有挂名的面时必填。层不在层表里会报错。
   - `connect: {<net>: [端口, …]}`：把 template 画的 external face（claw / paddle）归入本步骤挂名的 component。详见下文“手写步骤的规则”和 §4.3。
 
 `ground`（省略时等于 `none`）有三种写法：
@@ -665,7 +662,7 @@ template 的查找方式：对 `templates` 里的每个目录，依次找 `<dir>
   - 检查方式与连接型 template 相同：每一端都必须被 `H00` 的面真正碰到，隔着缝会报错。
   - port 如果属于某个导体（如 `pad` 的 `P.E`），net 必须就是那个导体的 component。写法是 `connect: {P: [P.E]}`，手写的面命名为 `metal::m::P::stub`。
   - 例子 `chen_2025_3x3_hand.layout.yaml`：把 12 个 `bar_coupler` 换成一步手写 `.geo`，claw 仍然由 `disc_transmon` 画。它与 template 路线得到同一套 Physical 名和 GDS 多边形。
-- ⚠ **文件里不能定义 Macro**，否则 layout 程序报错。原因是手写步骤的文件是 merge 进模型的，解析完就关闭，宏体随之失效。同一进程里第二次跑 layout 时（`build()` 输出 GDS、网格、分 block 时必然发生），gmsh 会在 `Call` 处出错。宏要放在单独的文件里，加 `If (!Exists(…))` 守卫，由手写文件 `Include` 进来。gmsh 不会关闭被 Include 的文件。例子见 `chen_2025_3x3_bar_macros.geo`。
+- ⚠ **文件里不能定义 Macro**，否则 layout 程序报错。手写步骤的文件解析完就关闭，里面的宏体随之失效，同一进程里第二次跑 layout 时 gmsh 会在 `Call` 处出错。宏要放在单独的文件里，加 `If (!Exists(…))` 守卫，由手写文件 `Include` 进来。例子见 `chen_2025_3x3_bar_macros.geo`。
 
 ### 4.2 template 文件（`lib/<name>.yaml` + `lib/<name>.geo`）
 
@@ -740,20 +737,13 @@ EndIf
 
 - `kind`：连接型 template 会被注入三个变量：`D`（两个 port 的距离）、`w`（port 宽）、`L`（步骤给了 `length:` 才有）。`params` 里不得声明与这三个同名的参数。
 - `planner`：
-  - 用了 `planner: cpw` 后，layout 程序不要求两个 port 正对，也不做位置变换，而是用 `route.plan_cpw` 在芯片坐标里规划中心线。
-  - path 的形状：
-    - 默认是 Manhattan routing：两端各一段圆弧，中间用直、Z、U、L 或三折几种形状之一连起来。
-    - `axis: free` 时用 Dubins path。
-  - 定长时，在 path 的直段上放 meander：
-    - 每个弯按它到 region 外框、到缝隙、到自身直段和圆弧的余量分别向外推，计算是精确的，所以各条腿可以不等长。
-    - 一段直段放不下时，按各段的容量比例分摊到多段上，拐角处不会交叉。
-    - path 和最终画出的线都要检查自身净距 2R。
+  - 用了 `planner: cpw` 后，layout 程序不要求两个 port 正对，也不做位置变换，而是用 `route.plan_cpw` 在芯片坐标里规划中心线。默认走 Manhattan routing，`axis: free` 时用 Dubins path；定长时在直段上放 meander。算法见 [`design/auto-route.md`](design/auto-route.md)。
   - 规划结果通过列表变量注入 `.geo`：`_rt_n` / `_rt_kind(k)` / `_rt_p0(k)…_rt_p4(k)`。直段的五个数是 x1, y1, x2, y2, 0；圆弧的五个数是 cx, cy, R, a0, a1。
   - `params` 必须声明 `R` `n_legs` `gap` `lead` 四个参数：
     - `R` 可以写 `auto`，表示取最大可行的整数弯半径。解出的数记进 `subsystems.R_um`。
     - `n_legs` 是总腿数，0 表示自动。
     - `lead` 是两端各自先沿 port 法向直走的长度，圆弧从这段之后才开始，所以 port 面上永远是直段。0 表示关掉。
-  - 步骤上可以给 `region:`（矩形或矩形的并集）和 `axis:`。写 `mirror:` 会报错。
+  - 步骤上可以给 `region:` 和 `axis:`（§4.1）。写 `mirror:` 会报错。
   - 样板见 `lib/cpw_route`。
 - `params`：
   - 实例的 `params:` 覆盖默认值。写了未声明的名字会报错。
@@ -774,7 +764,7 @@ EndIf
   - 生成的矩形面叫 `jj::<层>::<实例>::jj`，只进 GDS。
 - `ports`：
   - 简写 `"port(0)"` 等于 `{x: port_x(0), y: port_y(0), a: port_a(0), w: port_w(0)}`。简写可以和其它键一起用，如 `{port: port(0), if: claw_E}`。
-  - `layer` 默认取第一个声明的槽位。`leq` 默认 0。
+  - `layer` 默认取第一个声明的槽位。`leq` 是端部焊盘对地电容折算的等效长度（physics §8.1），默认 0，按波长定长时从目标长度里扣掉。
   - port 的键名等于某个 `external` 键时，它是 external port，net 要等连接步骤来确定。
   - 否则 port 属于 `island:` 指定的导体。不写 `island:` 时，取 `body` 指定的导体，或单导体 template 里唯一的那个导体。多导体 template 不写 `island:` 会报错。
 - `outputs`：其中 `length` 参与定长检查：连接型 template 实际画出的长度必须 == 注入的 `L`。
@@ -798,7 +788,7 @@ EndIf
 
 - 面表：一个导体可以由多块面组成，因为 OCC 的并运算不保证把它们合并成一块。
 - `port_a()`：`a` 是外法向的角度，单位是弧度。
-- `_xxx`：gmsh 的变量是进程级全局的，不带前缀的名字会串到别的 template 或手写步骤里去。
+- `_xxx`：不带前缀的名字会串到别的 template 或手写步骤里去（§2.5）。
 
 规则（违反会报错，或者让整个 gmsh 会话出错）：
 
@@ -812,7 +802,7 @@ EndIf
 #### 4.2.4 放置型全功能样板（`lib/xmon.yaml`）
 
 ```yaml
-# xmon — 接地 Xmon: 十字导体 + 同形 moat (蚀刻) + 北臂端结 + 可选读出耦合桨 (外挂面 RO, 电学归读出腔)。
+# xmon — 接地 Xmon: 十字导体 + 同形 moat (蚀刻) + 北臂端结 + 可选读出耦合桨 (外挂面 RO) + 可选控制线开路端 (外挂面 XY)。
 schema: quantum-dsl/template/1
 params: {arm_w: 30, arm_L: 340, gap: 32, jj_w: 2, ro: 1, ro_gap: 20, ro_pad_w: 20, ro_pad_h: 120, ro_w: 10,
          xy: 0, xy_gap: 60, xy_w: 10, xy_cut: 6, xy_l: 20}
@@ -827,7 +817,7 @@ etch:
   - {faces: xy_pocket(), layer: metal, if: xy}
 junction: {a: island, b: ground, x1: jj_x1, y1: jj_y1, x2: jj_x2, y2: jj_y2, width: jj_w, layer: jj}
 ports:                                                             # 端面中点 (局部), 外法向 rad, 宽 = CPW 宽
-  RO: {x: ro_x, y: 0, a: 0, w: ro_w, if: ro}
+  RO: {x: ro_x, y: 0, a: 0, w: ro_w, leq: ro_leq, if: ro}
   XY: {x: 0, y: xy_y, a: xy_a, w: xy_w, if: xy}
 ```
 
@@ -835,15 +825,16 @@ ports:                                                             # 端面中�
 
 - `island()`：两个矩形的 `BooleanUnion`。
 - `moat()`：同样的形状外扩 `gap`。
-- `jj_x1..jj_y2`：结的两个端点，从北臂末端到地。
-- 在 `If (ro != 0)` 里输出 `ro_pad()`、`ro_pocket()`、`ro_x`。
+- `jj_x1..jj_y2`：结的两个端点，从北臂末端到地；`xy: 1` 时从西臂末端到地。
+- 在 `If (ro != 0)` 里输出 `ro_pad()`、`ro_pocket()`、`ro_x`、`ro_leq`。`ro_leq` 的式子只对默认的焊盘宽度、缝宽和 10/6 µm CPW 截面标定过。
+- 在 `If (xy != 0)` 里输出 `xy_end()`、`xy_pocket()`、`xy_y`、`xy_a`。
 
 实例 `{template: xmon, name: Q1, layers: {metal: m1, jj: jj}, E_J: 12.2GHz}` 的结果：
 
 - 得到 `metal::m1::Q1::island` 和 `jj::jj::Q1::jj`，external face 等待有 route 连到 `Q1.RO`。
 - `circuit_model.qubits` 里得到 `{name: Q1, island: Q1, E_J: …}`。
 
-`params: {xy: 1}` 另画一段控制线的开路端，external face 是 `XY`，要有 route 连到 `Q1.XY`。它占用北臂端，结随之移到西臂端；`xy_gap` 是臂端到开路端面的距离，决定驱动强度和经控制线的 T1。
+`params: {xy: 1}` 另画一段控制线的开路端，external face 是 `XY`，要有 route 连到 `Q1.XY`。`xy_gap` 是臂端到开路端面的距离，决定驱动强度和经控制线的 T1。
 
 写 `params: {ro: 0}` 可以关掉 readout paddle。这时没有 external face，这个比特可以单独成一份 layout。
 
@@ -934,7 +925,7 @@ EndIf
 ```
 
 - 宏库只做几何：只建面、写输出变量，不打 Physical 名。
-- 宏名用 `LIB_` 前缀，入参和出参用 `_lib_` 前缀。原因是宏和变量都是进程级全局的：与用户宏库（`qlib.geo` 的 `CPW`）重名会让整个 gmsh 会话出错；不带前缀的入参会把旧值漏给后面的手写步骤。
+- 宏名用 `LIB_` 前缀，入参和出参用 `_lib_` 前缀，原因见 §2.5。
 - 自检用 `Error(...)`。例如 `LIB_CPW_ARC` 拒绝 |Δ角| ≥ π 和内径 ≤ 0。
 
 ### 4.3 port、route 与 net
@@ -953,7 +944,7 @@ route 的几何要求：
 - 每个 port 只能被连一次。
 - 普通的连接型 template（`cpw_meander` / `bar_coupler`）要求两个 port 正对，不正对会报错。
 - 两个 port 不正对时有两个办法：
-  - 用 `cpw_route`（`planner: cpw`）自动 routing。它用 Manhattan routing 或 Dubins path，在直段上放逐弯精确计算余量的 meander（可以分摊到多段）。它可以定长，`region:` 可以拼接，`axis:` 指定方向，`R: auto` 取最大可行的弯半径。
+  - 用 `cpw_route`（`planner: cpw`，§4.2.2）自动 routing。
   - 用手写 `.geo` 加 `connect:`。
 
 route 是电连接：
@@ -970,7 +961,7 @@ route 是电连接：
 
 检查：
 
-- 不同 net 的导体面在同一层上相交或相切（距离 ≤ 1e-6 µm）就是短路，会报错。通常是漏了蚀刻或缝。同一个 net 的面互相重叠是允许的。
+- 不同 net 的导体面在同一高度上相交或相切（距离 ≤ 1e-6 µm）就是短路，会报错，分属两个层也一样。通常是漏了蚀刻或缝。同一个 net 的面互相重叠是允许的。
 - 每块面都必须有归属，即属于导体、external face、蚀刻面、结、手写 Physical 名之一，否则报错。external face 没有 route 连到它也报错。
 
 ### 4.4 生成的 Physical 名一览
@@ -1046,16 +1037,16 @@ external: {C: {inst: R}}           # 子实例 R 的导体面变成父的外挂�
 
 这一节列出最容易出错的地方，以及对应的报错信息和改法。输入报错或者结果明显不对时，先来这里查。
 
-1. ⚠ **floating 的两块 pad 写成同一个 component。** 结果是结被短路，C_Σ 与正确值相差 1.7 倍，而且没有报错。应写成 `X_t` / `X_b`，meta 文件里写 `islands: [X_t, X_b]`。template 路线会自动做对。
+1. ⚠ **floating 的两块 pad 写成同一个 component。** 结果是结被短路，而且没有报错。写法见 §2.3。template 路线会自动做对。
 2. `L_J: 10`（没有单位）会报错。应写 `10nH`。
 3. 用了 `open` 边界但没有 `ground::` 面：`palace_config` 报错，因为所有导体都悬浮时问题是奇异的。加一张 ground sheet，或者用默认的接地盒。
-4. meta 文件、layout、template 的键拼错（`meshh`、`iff`、`connnect`）：报错并列出合法的键。template 子条目的键也会检查。
-5. `airbox.side_um` 太小：导体贴近外壁会使耦合偏大（曾实测到 +13–17%）。外壁到导体的距离至少要有缝宽的几十倍。two_pads 的 80 µm 是为了做回归测试而刻意缩小的，不是推荐值。
+4. meta 文件、layout、template 的键拼错（`meshh`、`iff`、`connnect`）：报错并列出合法的键。template 子条目的键也会检查。meta 文件里不检查的段见 §3 开头。
+5. `airbox.side_um` 太小：导体贴近外壁会使耦合偏大（实测 +13–17%）。外壁到导体的距离至少要有缝宽的几十倍。two_pads 的 80 µm 是为了做回归测试而刻意缩小的，不是推荐值。
 6. 只报一档网格的数字：复杂几何在单一网格上有百分之几量级的不确定度。报数之前请做两档网格（如最大尺寸 40 µm、导体边缘处 4 µm，与最大尺寸 20 µm、导体边缘处 2 µm），看相对变化。
 7. 在 `.geo` 注释里写示例 Physical 名：可以，按 block 派生时会跳过 `//` 注释。但不要写成没有注释掉的语句。
 8. 把 JJ 画成 metal：它会被当成导体桥，把两块 pad 短路。role 应该用 `jj`，它会自动从静电几何中删除。
 9. layout 里两块金属挨上了（pad 直接落在地上、忘了 `gap` 或蚀刻）：layout 程序报 short。给 template `gap` 参数，或者加 `etch`。
-10. 在 template 或手写步骤的 `.geo` 里定义 Macro：layout 程序报错。原因是 merge 的文件关闭后宏体失效，同一进程第二次跑时 gmsh 会出错；没有 include guard 时则报 "Redefinition of function"。宏应放在带 include guard 的库里再 `Include`，名字加 `LIB_` / `_lib_` 前缀（§2.5）。
+10. 在 template 或手写步骤的 `.geo` 里定义 Macro：layout 程序报错，原因见 §4.1。宏应放在带 include guard 的库里再 `Include`，名字加 `LIB_` / `_lib_` 前缀（§2.5）。宏库没有 include guard 时报 "Redefinition of function"。
 11. `Call X;` 后面同一行接着写语句：报 "Unknown variable"。`Call` 要独占一行。
 12. YAML 1.1 布尔值：`on` / `off` / `yes` / `no` 会被读成 `True` / `False`。不要拿它们当参数名或槽位名。数值参数写 `1` / `0`。
 13. 连接型步骤写 `at:` / `rot:` / `mirror: y`：报错。它的位置由两个 port 决定，只有 `mirror: x` 有意义。

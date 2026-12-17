@@ -12,7 +12,7 @@
 | [`physics/electrostatics.md`](physics/electrostatics.md) | 静电仿真：仿真区域、金属的表示、单位、网格收敛、golden value | 修改网格生成或 Palace 配置之前 |
 | [`physics/circuit.md`](physics/circuit.md) | 由电容矩阵计算比特、耦合和读出腔的参数，共面波导公式，按 block 求解的适用范围 | 修改电路公式之前 |
 | [`physics/validation.md`](physics/validation.md) | 与两篇论文实测结果的比较，Palace 需要的内存和时间 | 对真实器件给出预测、安排大规模求解之前 |
-| [`physics/gates.md`](physics/gates.md) | 门仿真的模型、脉冲的优化、对已发表结果的复现 | 使用或修改门仿真之前 |
+| [`physics/gates.md`](physics/gates.md) | 门仿真的模型、脉冲的优化、对已发表结果的复现、门误差与器件参数的联合优化 | 使用或修改门仿真、`codesign` 之前 |
 | [`SPEC.md`](SPEC.md) | 软件必须做到的事，每条对应哪些测试 | 增加功能、修改测试的时候 |
 | [`../examples/README.md`](../examples/README.md) | 例子列表、运行方法、预期输出 | 第一次运行的时候 |
 
@@ -21,13 +21,13 @@
 | 文档 | 内容 |
 |---|---|
 | [`design/component-library.md`](design/component-library.md) | template 和 layout 文件为什么这样设计 |
-| [`design/auto-route.md`](design/auto-route.md) | 共面波导自动布线 的算法 |
+| [`design/auto-route.md`](design/auto-route.md) | 共面波导自动布线的算法 |
 | [`design/paper-chen2025-geometry.md`](design/paper-chen2025-geometry.md) | Chen 等 2025 的器件尺寸是怎样从论文照片上量出来的 |
 | [`related-work.md`](related-work.md) | 同类工具的情况，本项目与它们的区别 |
 
 ## 汇报材料
 
-[`report/`](report/README.md) 下按时间分成三套：结题报告（2026 年 11 月）、`Sep18/`（2026 年 9 月）、`Aug27/`（2026 年 8 月）。每一套记录的是当时的状态，里面的数字不随后来的改动更新。
+目录见 [`report/README.md`](report/README.md)。各阶段汇报记录的是当时的状态，里面的数字不随后来的改动更新。
 
 ## 论文原文
 

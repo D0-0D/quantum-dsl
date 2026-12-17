@@ -1,12 +1,12 @@
 # 需求说明
 
-本文列出 quantum_dsl 必须做到的事。每一条需求都有对应的测试，测试函数的说明文字第一行写着「契约「需求名」」，指回这里的条目。要加新功能时，先在本文加一条需求，再写测试，最后写实现。需求按名字引用，不编号。
+本文列出 quantum_dsl 必须做到的事。每一条需求都有对应的测试，多数测试的说明文字第一行写着「契约「需求名」」，指回这里的条目。要加新功能时，先在本文加一条需求，再写测试，最后写实现。需求按名字引用，不编号。
 
 本文只说明「软件保证什么」：接受什么输入、给出什么输出、什么情况下报错。其他问题请看：
 
 - 输入文件怎么写：[`grammar.md`](grammar.md)
 - 计算方法和依据：[`physics.md`](physics.md)
-- 版图生成与自动布线 的算法：[`design/`](design/)
+- 版图生成与自动布线的算法：[`design/`](design/)
 - 代码结构：[`architecture.md`](architecture.md)
 
 ## 1. 范围
@@ -28,11 +28,11 @@
 
 下面六条贯穿所有模块。
 
-1. **面的命名。** 几何文件里每个有意义的面都要起名，格式是 `"<role>::<layer>::<component>::<primitive>"`。`role` 只能是 metal、ground、jj、substrate、port、symmetry 之一。约瑟夫森结（jj）按 lumped element 处理：它会画进 GDS，但不参加静电仿真。
-2. **导体名就是 `component` 段。** 电容矩阵的行列标签、电路模型里引用的导体、block 拼接时的节点名，用的都是它。名字相同的面属于同一块导体。floating transmon 有两块金属，必须起两个不同的导体名（例如 `QB1_t` 和 `QB1_b`）。如果起成同一个名字，两块金属会被当成一块，相当于把结短路，旧版本里这样做曾使总电容错到 1.70 倍。哪两块导体组成一个比特，写在 meta 文件的 `circuit_model.qubits[].islands` 里。
+1. **面的命名。** 几何文件里每个有意义的面都要起名，格式是 `"<role>::<layer>::<component>::<primitive>"`。`role` 只能是 metal、ground、jj、substrate、port、symmetry 之一，其中后三个能解析，但 `build_mesh` 不接受。约瑟夫森结（jj）按 lumped element 处理：它会画进 GDS，但不参加静电仿真。
+2. **导体名就是 `component` 段。** 电容矩阵的行列标签、电路模型里引用的导体、block 拼接时的节点名，用的都是它。名字相同的面属于同一块导体。floating transmon 有两块金属，必须起两个不同的导体名，再在 meta 文件的 `circuit_model.qubits[].islands` 里写明它们组成一个比特（grammar §2.3）。
 3. **长度单位是微米。** 软件内部一律用微米，GDS 文件里的坐标也是微米（`unit=1e-6`）。微米到米的换算只在一处发生：Palace 配置里的 `Model.L0 = 1e-6`。别处不得再做缩放。
 4. **测试里的参考值只来自物理和解析公式，不来自别的软件的输出。** 包括：两焊盘例子 two_pads 实测的电容矩阵（physics §7）、由电容矩阵求电路参数的解析结果、共面波导公式的自洽性、不做旋转波近似的色散位移、四分之一波长谐振腔的等效电感电容、Schur 消元的手算结果。
-5. **输入有问题时抛出异常。** 包括 meta 文件里出现不认识的键、有导体没被任何元件引用、名字拼错、结果里出现 NaN 或无穷大。异常信息说明是哪一处、可以怎么改。
+5. **输入有问题时抛出异常。** 包括 meta 文件里出现不认识的键（哪些段会查见 grammar §3）、有导体没被任何元件引用、名字拼错、结果里出现 NaN 或无穷大。异常信息说明是哪一处、可以怎么改。
 6. **按 block 求解是近似。** 把芯片分成几个 block 分别求解时，两块导体之间的直接电容只有在它们出现在同一个 block 里时才算得出来；不在同一个 block 的两块导体，直接电容按零处理，而这个量并不总是可以忽略。所以设计上有意直接耦合的两块导体，必须放进同一个 block（physics §11）。
 
 ## 3. meta 文件的结构
@@ -43,8 +43,8 @@ meta 文件的格式标识是 `quantum-dsl/meta/1`。下面是它的骨架，每
 schema: quantum-dsl/meta/1
 geo: two_pads.geo                    # 几何文件; 或写 layout: x.layout.yaml 并配 layers: {...}（grammar §4）
 materials:
-  substrate: {eps_r: 11.45, thickness_um: 100}
-airbox: {top_um: 120, bottom_um: 120, side_um: 80}          # airbox
+  substrate: {eps_r: 11.45, thickness_um: 100}              # 倒装芯片另加 carrier
+airbox: {top_um: 120, bottom_um: 120, side_um: 80}
 mesh: {max_size_um: 40, min_size_um: 4}
 solver: {type: electrostatic, order: 2}   # 可选 outer_boundary: ground|open; amr: {...}
 gds:
@@ -88,7 +88,7 @@ subsystems: [...]                                           # 可选: 原样写�
 
 **meta 加载**
 
-- `load_meta(path)` 返回 `Meta`。顶层出现不认识的键就报错。
+- `load_meta(path)` 返回 `Meta`。顶层以及 `layers`、`circuit_model`、`targets`、`tune`、`gates`、`codesign` 各段出现不认识的键就报错。其余各段的检查范围见 grammar §3。
 - 测试：`test_frontend.py::test_load_meta_*`
 
 **圆角 cell**
@@ -109,7 +109,7 @@ subsystems: [...]                                           # 可选: 原样写�
 
 两片芯片面对面放置，中间是真空间隙。比特片（`materials.substrate`）的金属面在 z = 0，载片（`materials.carrier`）的金属面在 z = `gap_um`。写法见 grammar §3.2，物理见 physics §3。
 
-- `layers.<id>.z_um` 给出一层的高度，省略时为 0。取值只能是 0 或 `materials.carrier.gap_um`，其他值报错。没有写 `z_um` 的 meta 文件，除下面的短路检查外，行为与以前相同。
+- `layers.<id>.z_um` 给出一层的高度，省略时为 0。取值只能是 0 或 `materials.carrier.gap_um`，其他值报错。
 - 几何都在 z = 0 平面里画。layout 在收尾时把各层抬到自己的高度；手写 `.geo` 由 `build_mesh` 抬，已经画在该高度的面不动，画在别处的报错。
 - 短路检查按高度进行：同一高度上不同导体相碰是短路，包括分属两个层的情形；不同高度的上下重叠不是。
 - `ground: {sheet: {layer: …}}` 可以建在载片层上，外框取本层的金属加上另一高度的金属，只减去本层的蚀刻区。
@@ -130,19 +130,19 @@ subsystems: [...]                                           # 可选: 原样写�
 - `palace_config(mesh, meta, out)` 生成 Palace 的配置并返回字典。
 - `parse_capacitance(postpro, labels)` 读取 Palace 输出的电容矩阵，返回 `Cap`，包含 `.labels`、`.maxwell_fF`、`.mutual_fF`。
 - `solver` 下只允许 `type`、`order`、`outer_boundary`、`amr` 四个键，拼错报错。
-- `solver.amr` 可选，用来打开 Palace 的 AMR，写法是 `{max_its, tol?, max_size?, update_fraction?, nonconformal?}`，对应 Palace 配置的 `Model.Refinement`。不写这一项时，生成的配置与以前逐字节相同。Palace 的 `SaveAdaptMesh` 选项不开放。加密后的最终结果在顶层的 `postpro` 目录（physics §6、§14）。
+- `solver.amr` 可选，用来打开 Palace 的 AMR，写法是 `{max_its, tol?, max_size?, update_fraction?, nonconformal?}`，对应 Palace 配置的 `Model.Refinement`。不写这一项时，配置里没有 `Refinement`。Palace 的 `SaveAdaptMesh` 选项不开放。加密后的最终结果在顶层的 `postpro` 目录（physics §14）。
 - 测试：`test_pipeline.py::test_palace_config_shape`、`::test_parse_capacitance_verbatim_csv_and_nan_guard`、`test_amr.py`
 
 **build 编排**
 
-- `build(meta, out, solve=False)` 一次完成上面各步，返回 `{gds, gds_png, mesh, config, manifest}`。
-- `manifest` 记录每个输入文件的 sha256 和全部输出文件。`<stem>.gds.png` 是 GDS 的预览图。
+- `build(meta, out, solve=False)` 一次完成上面各步，返回各输出文件的路径。文件和返回值的清单见 [`architecture.md`](architecture.md) §6。
+- `manifest.yaml` 记录每个输入文件和求解前各输出文件的 sha256。
 - 测试：`test_pipeline.py::test_build_no_solve_artifacts_and_manifest`
 
-**划分 block**
+**划分 block**（测试里写作「分块」）
 
-- meta 文件里写了 `extract.blocks` 时，为每个 block 生成只含该 block 的导体的几何文件 `block_<name>.geo` 和各自的 Palace 配置，结果目录是 `postpro_block_<name>`。
-- 不在同一个 block、但几何上离得很近的导体，以及出现在多个 block 里的导体，会给出警告。
+- meta 文件里写了 `extract.blocks` 时，为每个 block 生成只含该 block 的导体的网格和各自的 Palace 配置，结果目录是 `postpro_block_<name>`。几何是手写 `.geo` 时另写出 `block_<name>.geo`。
+- 出现在多个 block 里的导体会给出警告。生成整片网格时，不在同一个 block、但几何上离得很近的导体也会给出警告。
 - `build(blocks=[...])` 只处理指定的 block，不生成整个芯片的网格。同时给 `solve=True` 时逐个 block 求解，写出 `block_<name>.results.yaml`，格式与整片的结果文件相同。
 - 测试：`test_pipeline.py::test_extract_blocks_derived_and_scoped`、`::test_build_blocks_only_skips_the_whole_chip`
 
@@ -156,10 +156,10 @@ subsystems: [...]                                           # 可选: 原样写�
 
 **电路模型**
 
-- `solve_circuit_model(labels, maxwell_fF, junctions)` 返回比特参数 `.qubits` 和比特之间的耦合 `.couplings`，后者包含耦合强度 g、电容分压比 β 和静态 ZZ `zz_MHz`。
+- `solve_circuit_model(labels, maxwell_fF, junctions)` 返回比特参数 `.qubits` 和比特之间的耦合 `.couplings`，后者包含耦合强度 g、电容分压比 β 和静态 ZZ `zz_MHz`；`.network` 是带符号的逆电容块和电压系数（physics §15.4）。
 - 支持 grounded 比特、floating 比特（两块导体，取差模）和 SQUID。输入里有 NaN 时报错。
 - `zz_MHz` 由两个 transmon 加电荷耦合的哈密顿量数值对角化得到，不依赖 SuperGrad（physics §8.2）。
-- 测试：`test_physics.py::test_single_island_closed_form` 等、`::test_static_zz_exact_diagonalization`
+- 测试：`test_physics.py::test_single_island_closed_form` 等、`::test_static_zz_exact_diagonalization`、`test_drive.py::test_network_matches_voltage_drive`
 
 **拼装**
 
@@ -189,12 +189,12 @@ subsystems: [...]                                           # 可选: 原样写�
 输出：
 
 - `hamiltonian.resonators`：每个腔的 `C_r`、`L_r`、`Z0`、不带负载的频率 `f_bare`、带负载的频率 `f_r`、线宽 κ/2π，以及仿真对地电容与传输线等效电容之比 `C_gnd_fem_over_tl`。
-- `hamiltonian.readout`：每一对比特与读出腔的 β、g、色散位移 χ、Purcell 效应限制的 `T1_purcell`。
-- 每个比特多出 `f01_exact_GHz` 和 `anharmonicity_exact_MHz`（由数值对角化得到的精确值；原有的近似值字段不变），以及 `T1_port_us`。
+- `hamiltonian.readout`：每一对比特与读出腔的 β、g、色散位移 χ、Purcell 效应限制的 `T1_purcell_us`。
+- 每个比特多出 `f01_exact_GHz` 和 `anharmonicity_exact_MHz`（由数值对角化得到的精确值，与近似值 `f01_GHz`、`anharmonicity_MHz` 并列），以及 `T1_port_us`。
 
 其他：
 
-- 版图里按频率确定长度的连线会自动登记为读出腔，频率取画出长度对应的不带负载的频率。
+- 版图里按频率确定长度的连线会自动登记为读出腔，不带负载的频率就是 `length:` 里给的 `f_r`，对应画出长度加两端等效长度。
 - `targets` 可以对 `resonators` 和 `readout` 里的量提 target。
 - `transmon_from_spectrum(f01, α)` 由频率和非谐性反推 `(E_C, E_J)`。
 
@@ -215,14 +215,15 @@ subsystems: [...]                                           # 可选: 原样写�
 
 下列情况报错：
 
-- 用到了没有赋值的量（内部先把变量填成 NaN，包括 `port(i)` 这种简写）；
+- 用到了 `.geo` 没有赋值的输出变量；
 - 两块不同的导体在同一高度接触（短路）；
+- 步骤里的面不画在 z = 0；
 - 有面没有归到任何导体；template 留给别的导体的面没有被连接；port 后面没有面；
 - 面的全名重复；面的 role 与所在层的类型不符；
 - template yaml 里出现不认识的键或 `kind` 取值；`if:` 引用了没声明的参数；`body:` 写的不是导体名；
 - 连接型 template 的步骤里写了 `at:`、`rot:` 或 `mirror: y`；步骤里出现该类型步骤不支持的键；
 - 连线或手写的金属没有碰到它要连接的每一个 port；
-- 被合并进来的 `.geo` 文件里定义了 Macro；手写的蚀刻区写了 `layers:`。
+- 被合并进来的 `.geo` 文件里定义了 Macro；手写步骤有蚀刻区，而挂名的面不是恰好在一层上，又没写 `layers:`；`layers:` 不在层表里。
 
 测试：`test_layout.py`
 
@@ -232,16 +233,16 @@ subsystems: [...]                                           # 可选: 原样写�
 
 - 走线在两端先沿 port 的法线方向直走一段 `lead`，再转弯。
 - 默认只走水平和竖直方向；`axis` 可以把这个坐标架转一个角度，`axis: free` 则允许任意方向。常见的几种走法都走不通时，改为在允许区域内搜索转弯最少的路径。
-- 给了目标长度 `length` 时，在直线段上加 meander 来补足长度。每个弯能伸出多远，按它所在位置的实际空间单独计算，所以各个弯的长度可以不同。弯的个数取能满足长度的最小值。一段直线放不下时，分摊到多段直线上。
+- 给了目标长度 `length` 时，在直线段上加 meander 来补足长度。每个弯能伸出多远，按它所在位置的实际空间单独计算，所以各个弯的长度可以不同。`n_legs: 0` 时弯的个数取能满足长度的最小值，这时必须给 `region`。一段直线放不下时，分摊到多段直线上。
 - `R: auto` 表示自动取能走通的最大弯曲半径。`region` 是允许走线的区域，可以是一个矩形，也可以是几个矩形拼成的区域。
 - 输出保证：每段圆弧不超过 90°；相邻两段方向连续；总长度等于目标长度；走线不出允许区域；走线自己与自己的间距不小于 2R（对沿线距离不小于 πR 的两段而言）。
-- 两个 port 正对、共线、且没有给 `region` 时，结果与 template `cpw_meander` 逐段相同。
+- 两个 port 正对、没有给 `region`、`lead` 为 0、其余参数相同时，画出的几何与 template `cpw_meander` 相同。
 - 走不通、出了区域或输入不合法时报错。报错信息逐条说明每种走法失败的原因；如果换一个较小的半径能走通，会给出这个半径。
-- 对应的 template 是 `lib/cpw_route`（template yaml 里写 `planner: cpw`）。用它连接的两个 port 不必正对。步骤里的 `region:` 和 `axis:` 只有这类 template 能用，对它写 `mirror:` 会报错。规划结果的线段数 `route_primitives` 和半径 `R_um` 记在 `subsystems` 里。
+- 对应的 template 是 `lib/cpw_route`（template yaml 里写 `planner: cpw`）。用它连接的两个 port 不必正对。步骤里的 `region:` 和 `axis:` 只有这类 template 能用，对它写 `mirror:` 会报错。给了 `length:` 时，规划结果的线段数 `route_primitives` 和半径 `R_um` 记在 `subsystems` 里。
 
 测试：`test_route.py`
 
-**Chen 2025 template**
+**Chen 2025 template**（测试里写作「Chen 2025 模板」）
 
 用 template 搭出 Chen 等人 2025 年论文（Nat. Phys. 21, 1489）里的圆盘形比特阵列。尺寸是从论文照片上量出来的，见 [`design/paper-chen2025-geometry.md`](design/paper-chen2025-geometry.md)。
 
@@ -265,49 +266,38 @@ targets:
   source: 出处说明
   qubits: {Q: {<字段>: 值, tol: 8%}}
   couplings: [{pair: [a, b], beta│g_MHz│zz_MHz: 值, tol: 20%}]
+  resonators: {R: {<字段>: 值, tol: 2%}}
+  readout: [{pair: [比特, 腔], <字段>: 值, tol: 5%}]
 ```
 
 - 字段名就是结果文件 `results.yaml` 里 `hamiltonian` 段的数值字段名，值不带单位。
 - `tol` 只接受百分比。也可以写成 `{字段: 百分比}` 给每个字段单独指定，这时必须正好覆盖该条目的全部字段。
-- `build(solve=True)` 在整片的结果文件里多写一段 `validation`，包含 `source`、是否全部通过 `passed`，以及逐项的 `checks`：每项有 `qubit` 或 `pair`、`field`、`expected`、`tol`、`actual`、`deviation`、`pass`。其中 `deviation` = 实际值 / 期望值 − 1。
-- 没达到 target 只给警告，不报错。比特名拼错会在生成网格之前报错。按 block 求解的结果不核对，只给警告。
+- `build(solve=True)` 在整片的结果文件里多写一段 `validation`，包含 `source`、是否全部通过 `passed`，以及逐项的 `checks`：每项有对象（`qubit`、`pair`、`resonator`、`readout` 之一）、`field`、`expected`、`tol`、`actual`、`deviation`、`pass`。其中 `deviation` = 实际值 / 期望值 − 1。
+- 没达到 target 只给警告，不报错。比特名或腔名拼错会在生成网格之前报错。按 block 求解的结果不核对，只给警告。
 - 测试：`test_frontend.py::test_load_meta_targets_flattened_and_strict`、`test_pipeline.py::test_targets_validation_in_results`
 
 **tune**
 
 `tune(meta, out)` 反复调整版图参数并重新仿真，直到指定的 target 全部满足。返回 `{converged, iterations, meta, layout, results, tune, history}`。
 
-```yaml
-tune:
-  knobs: [{param, target, law, bounds}]
-  max_iter: ...
-  damping: ...
-```
+写法、更新规则和输出文件见 grammar §3.5。
 
 - 每个 knob（`param`）对应一条 `targets` 里的 target（`target`），两者一一对应，不能重复。
-- 几何参数必须给出 `law`，即 target 随该参数变化的大致幂次。结参数（`E_J`、`L_J`）不需要也不接受 `law`。
-- 每一轮做一次整片的电磁仿真。结参数不需要重新仿真，直接在已有的电容矩阵上用二分法求解。几何参数第一步按 `law` 给的幂次推算；之后用前两轮的结果估计实际幂次，但只有当估计值与 `law` 同号、且在 `law` 的 1/4 到 4 倍之间时才采用。
-- knob 对应的 target 全部通过即停止。
-- 一个比特同时给了精确的 f01 和 α target 时，第一轮之前先用解析关系反推所需的总电容和 E_J，记在 `tune.yaml` 的 `closed_form` 里。
-- 最后输出一套普通的 layout 文件和 meta 文件（相对路径已改写，可以直接拿去 `build`），以及 `results.yaml` 和 `tune.yaml`。
-- 测试：`test_pipeline.py::test_tune_closes_the_loop_and_emits_a_plain_config`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`
+- 几何参数必须给出 `law`，即 target 随该参数变化的大致幂次，初值必须大于零。结参数（`E_J`、`L_J`）不接受 `law`。
+- 每一轮做一次整片的电磁仿真。结参数直接在已有的电容矩阵上求解，不另做仿真。
+- knob 对应的 target 全部通过即停止。用完 `max_iter` 仍未达标时给出警告。
+- 最后输出一套普通的 layout 文件和 meta 文件，可以直接拿去 `build`，以及 `results.yaml` 和 `tune.yaml`。
+- 测试：`test_pipeline.py::test_tune_*`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`
 
 ### 4.6 门仿真
 
 **门仿真**
 
-meta 文件里写了 `gates:` 时，`build(solve=True)` 在求出电路参数之后仿真这些门，把结果写进结果文件的 `gates` 段。也可以对已有的结果单独调用 `simulate_gates(results["hamiltonian"], gates)`。模型和数值方法见 physics §15。
-
-```yaml
-gates:
-  - {name, kind: x_drag, qubit, t_gate, levels: 5, max_error}
-  - {name, kind: cr, control, target, t_gate, ramp, levels: 5, max_error}
-```
+meta 文件里写了 `gates:` 时，`build(solve=True)` 在求出电路参数之后仿真这些门，把结果写进结果文件的 `gates` 段。也可以对已有的结果单独调用 `simulate_gates(results["hamiltonian"], gates)`。写法见 grammar §3.6，模型和数值方法见 physics §15。
 
 输入检查和执行顺序：
 
-- 每种门只允许它自己的那几个键。时长必须带时间单位。
-- 门里的比特名拼错，或者没有安装门仿真所需的可选依赖（`.[gates]`），都在生成网格之前报错。
+- 门里的比特名拼错，或者要求解而没有安装可选依赖 `.[gates]`，都在生成网格之前报错。
 - `results.yaml` 和 `tune.yaml` 先写到磁盘，然后才开始门仿真。门仿真出错不会丢掉电磁仿真的结果。
 - `tune` 的中间各轮不做门仿真，只在最终结果上做一次。
 
@@ -332,7 +322,7 @@ gates:
 
 给了 `max_error` 而门误差超过它时，只给警告，结果里记 `pass: false`。
 
-测试：`test_gates.py`（复现论文第 III 节高斯脉冲的 0.198 / 0.0160 / 0.0030、二阶解与第 V 节、能级与 ZZ 的解析值、相互作用绘景与实验室坐标系的一致性、transmon 上的 DRAG 优化、CR 优化）、`test_gates_gamma.py`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_gates_stage_in_build_and_tune`、`::test_gates_missing_dependency_raises_before_fem`
+测试：`test_gates.py`、`test_gates_gamma.py`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_gates_stage_in_build_and_tune`、`::test_gates_missing_dependency_raises_before_fem`
 
 **门误差闭环**
 
@@ -342,9 +332,9 @@ gates:
 - 优化改写的 target 只有五个：两个比特的 `f01_exact_GHz`（控制比特的频率保持不变）、`anharmonicity_exact_MHz` 和它们的 `g_MHz`。读出和控制线的 target 不动。
 - 耦合 J、每条控制线对每个比特的驱动系数、经控制线和读出腔的 T1 都来自同一张电容矩阵，符号保留。结果文件的 `hamiltonian.network` 段给出带符号的逆电容块和电压系数。
 - 总误差 = 单比特层（同一套脉冲的 X⊗I、I⊗X、X⊗X 取平均）+ CNOT，两项都计入泄漏和退相干，只允许门后加虚 Z。
-- 误差对制造偏差取平均。取点钉在频率差与 |α₁| 之比上，并在双光子共振处加密，设计值移动时不会漏掉窄峰。
-- 输出：`round_<k>/`（该轮 `tune` 的全部产物和 `gates.yaml`）、`scan.yaml`（首轮的误差图）、`valleys.yaml`（各候选谷的优化结果）、`codesign.yaml`（逐轮的 target、预计误差、版图实现后的误差）。
-- 测试：`test_codesign.py`（能级对电荷基对角化、传播对独立积分器、梯度对差分、退相干系数对 Lindblad 方程、读出腔对二阶微扰、退相干积分对多能级主方程、制造偏差取点对密积分、对制造偏差平均后的梯度对差分、meta 检查）、`test_layout.py::test_xy_control_line_layout`、`test_drive.py::test_network_matches_voltage_drive`
+- 误差对制造偏差取平均，取点不会漏掉双光子共振处的窄峰。
+- 输出：`round_<k>/`（该轮 `tune` 的全部产物、标定结果 `gates.yaml` 和写给下一轮的 `target_<k+1>.meta.yaml`）、`scan.yaml`（首轮的误差图）、`valleys.yaml`（各候选谷的优化结果）、`codesign.yaml`（逐轮的 target、预计误差、版图实现后的误差）。
+- 测试：`test_codesign.py`、`test_layout.py::test_xy_control_line_layout`、`test_drive.py::test_network_matches_voltage_drive`
 
 **门仿真周边工具**
 
@@ -354,12 +344,13 @@ gates:
 - `tools/eigen_check.py`：用 Palace 的 eigenmode 求解核对由静电结果算出的频率（physics §8.3）。
 - `tools/gambetta2011.py`：逐图复现 Gambetta 等 2011。
 - `tools/codesign_check.py`、`tools/codesign_plot.py`：门误差闭环结果的前向核对与出图（physics §15.4）。
+- `tools/fixed_gate.py`：冻结脉冲参数后的前向核对，泄漏与偏离目标分开计算，避免大数相减；测试在 `test_drive.py`。
 
 测试：`test_crosstalk_1q.py`、`test_eigen_check.py`（其中一条需要 Palace）
 
 ### 4.7 需要真实求解器的测试
 
-这两条测试要调用 Palace，默认跳过，设置环境变量后才运行。
+下面两条求解整个器件，默认跳过，设置环境变量后才运行。网格收敛、AMR、倒装芯片和 eigenmode 各有一条测试也要调用 Palace，由 `QDSL_RUN_PALACE=1` 打开。
 
 **two_pads 锚**
 
@@ -371,22 +362,19 @@ gates:
 
 - 求解 Sung 等 2021（PRX 11, 021058）的器件。三个比特的总电容与论文相差在 ±8% 以内，比特与耦合器之间的 β 相差在 ±20% 以内。
 - target 写在例子 meta 文件的 `targets:` 里，测试固定了核对哪些量、容差多少。
-- 容差原来是 ±5%，后来发现那是早期用一阶单元计算时两种误差恰好抵消的结果，改成了 ±8%，经过见 physics §12。
+- 总电容容差取 ±8% 的理由见 physics §12。
 - 开关：`QDSL_RUN_PALACE_SUNG=1`
 - 测试：`test_live.py::test_sung_2021_against_paper`
 
 ## 5. 验收标准
 
-1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 145 条测试，139 条通过，6 条跳过（跳过的是需要 Palace 的；没装门仿真依赖时相关测试也会跳过）。
+1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 145 条测试，139 条通过，6 条跳过（都需要 Palace；没装 `.[gates]` 时门仿真和 `codesign` 的测试也会跳过）。
 2. 设置 `QDSL_RUN_PALACE=1` 后，two_pads 的求解测试通过。用的是 Palace 0.16。在 WSL 上必须设置 `HWLOC_COMPONENTS=-gl`。
 3. 设置 `QDSL_RUN_PALACE_SUNG=1` 后，sung 的求解测试通过。这个算例有 1850 万个未知量，内存峰值约 154 GB，需要 384 GB 内存的机器。
 4. 全程不使用 qiskit_metal。
 
 第 2、3 条的作用不同：two_pads 检查的是同样的设置能否重复得到同样的结果，sung 检查的是结果与论文的实测值是否相符，两条都需要。
 
-v4.0（2026-08-26）发布时四条全部满足：two_pads 求解用时 123 秒，电容矩阵与参考值逐位相同；sung 于 2026-08-25 通过，总电容是论文值的 0.940–0.969 倍，β 偏大 13% 和 15%。
-
 ## 6. 其他分支
 
-- `v3` 分支是旧的实现。其中的算法（电容矩阵求逆、Schur 消元、椭圆积分）可以借用，但代码要逐个文件检查后再搬，不能把对 qiskit_metal 的依赖带进来。
-- `v4-dev` 分支的 `.claude/` 目录存着 v4 开发过程的记录：会话日志、文献调研、sung 的原始数据、原型脚本。
+`v3` 和 `v4-dev` 分支的内容与使用规则见仓库根目录 [`README.md`](../README.md#分支)。
