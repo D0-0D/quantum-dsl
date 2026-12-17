@@ -79,7 +79,8 @@ subsystems: [...]                                           # 可选: 原样写�
 
 - `parse_length("0.5mm")` 返回 `500.0`，单位微米。不带单位的数按微米算。
 - `parse_quantity("10nH")` 返回 `1e-8`，国际单位制。必须带单位，否则报错。
-- 测试：`test_frontend.py::test_parse_length_to_um`、`::test_parse_quantity_to_si_requires_unit`
+- 换算后不是有限数（例如 `"1e400um"`）时报错。meta 里的网格尺寸、airbox 尺寸和百分比容差也这样检查。
+- 测试：`test_frontend.py::test_parse_length_to_um`、`::test_parse_quantity_to_si_requires_unit`、`::test_overflowing_numbers_are_rejected`
 
 **.geo 加载**
 

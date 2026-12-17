@@ -75,6 +75,15 @@ class Meta:
         return self.layers[layer].get("z_um", 0.0)
 
 
+def _percent(tol) -> float | None:
+    """``"8%"`` → 0.08; 不是正的有限百分数 → None (``"1e400%"`` 溢出成 inf, 容差无穷大等于不检查)。"""
+    try:
+        t = float(tol[:-1]) / 100 if isinstance(tol, str) and tol.endswith("%") else math.nan
+    except ValueError:
+        t = math.nan
+    return t if 0 < t < math.inf else None
+
+
 def _targets(tbl, path) -> dict:
     """``targets: {source, qubits: {Q: {C_sigma_fF: 99.3, tol: 8%}}, couplings: [{pair: [a, b], beta: .., tol: ..}]}``
     → ``{source, checks: [...]}``, 每个 (对象, 字段) 一条。tol 只收 ``"8%"`` 写法 (裸数 8 是 8% 还是 800% 说不清)。"""
@@ -99,11 +108,8 @@ def _targets(tbl, path) -> dict:
         out = []
         for q in quantities:
             tol = tols.get(q) if isinstance(tols, dict) else tols
-            try:
-                t = float(tol[:-1]) / 100 if isinstance(tol, str) and tol.endswith("%") else math.nan
-            except ValueError:
-                t = math.nan
-            if not 0 < t < math.inf:
+            t = _percent(tol)
+            if t is None:
                 raise QuantumDslError(f"{where}: {what}: tol must be a positive percentage like '8%' "
                                       f"(or a mapping quantity → '8%'), got {tol!r}")
             v = spec[q]
@@ -297,9 +303,10 @@ def _codesign(tbl, targets, path) -> dict:
     out["max_drive_MHz"] = float(top)
     if isinstance(sig, bool) or not isinstance(sig, num) or sig < 0 or not isinstance(rounds, int) or rounds < 1:
         raise QuantumDslError(f"{where}: sigma_f_MHz must be >= 0 and max_rounds a positive int, got {sig!r} / {rounds!r}")
-    if not (isinstance(tol, str) and tol.endswith("%")):
-        raise QuantumDslError(f"{where}: tol must be a percentage like '3%', got {tol!r}")
-    return {**out, "sigma_f_MHz": float(sig), "max_rounds": rounds, "tol": float(tol[:-1]) / 100}
+    t = _percent(tol)
+    if t is None:
+        raise QuantumDslError(f"{where}: tol must be a positive percentage like '3%', got {tol!r}")
+    return {**out, "sigma_f_MHz": float(sig), "max_rounds": rounds, "tol": t}
 
 
 def _circuit_model(tbl, path) -> dict:
