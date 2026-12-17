@@ -43,9 +43,10 @@ from .build import build, converge
 from .tune import tune
 # 门仿真 (SuperGrad / jax 惰性 import 在函数内)
 from .gates import simulate_gates
+from .codesign import codesign
 
 __all__ += [
     "build_gds", "render_gds_png", "Mesh", "build_mesh", "Cap", "palace_config",
     "parse_capacitance", "rounded_polygon", "emit_geo", "build", "converge", "tune",
-    "Layout", "Port", "compile_layout", "simulate_gates",
+    "Layout", "Port", "compile_layout", "simulate_gates", "codesign",
 ]

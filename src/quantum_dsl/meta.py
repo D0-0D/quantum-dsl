@@ -29,11 +29,14 @@ __all__ = ["Meta", "load_meta"]
 
 _SCHEMA = "quantum-dsl/meta/1"
 _TOP_KEYS = frozenset({"schema", "geo", "layout", "layers", "materials", "airbox", "mesh",
-                       "solver", "gds", "circuit_model", "extract", "subsystems", "targets", "tune", "gates"})
+                       "solver", "gds", "circuit_model", "extract", "subsystems", "targets", "tune", "gates",
+                       "codesign"})
 # 门仿真 (quantum_dsl.gates): 每种门的键白名单 (公共键 + 定位键)
 _GATE_KEYS = {"x_drag": frozenset({"name", "kind", "t_gate", "levels", "max_error", "qubit", "drag_gamma"}),
               "cr": frozenset({"name", "kind", "t_gate", "levels", "max_error", "control", "target", "ramp"})}
 _CM_KEYS = frozenset({"qubits", "resonators", "ports", "floating"})
+_CODESIGN_KEYS = frozenset({"control", "target", "lines", "coherence", "sigma_f_MHz", "detuning_MHz", "EJ_over_EC",
+                            "J_MHz", "max_drive_MHz", "grid", "max_rounds", "tol"})
 _TUNE_KEYS = frozenset({"knobs", "max_iter", "damping"})
 _KNOB_KEYS = frozenset({"param", "target", "law", "bounds"})
 JUNCTION_KNOBS = ("E_J", "L_J")      # 结旋钮: 在缓存的 C 矩阵上闭式求根, 不跑 FEM
@@ -64,6 +67,7 @@ class Meta:
     subsystems: list = field(default_factory=list)
     targets: dict = field(default_factory=dict)  # {source, checks: [{qubit|pair|resonator|readout, field, expected, tol}]}
     tune: dict = field(default_factory=dict)     # {knobs: [{param, step, path, target, check, law, bounds}], max_iter, damping}
+    codesign: dict = field(default_factory=dict)  # 门误差 ↔ 器件参数的闭环 (quantum_dsl.codesign)
     gates: list = field(default_factory=list)    # [{name, kind, t_gate_ns, levels, qubit │ control + target [, ramp_ns][, max_error]}]
 
     def layer_z_um(self, layer) -> float:
@@ -251,6 +255,53 @@ def _gates(tbl, path) -> list:
     return out
 
 
+def _codesign(tbl, targets, path) -> dict:
+    """``codesign: {control: Q1, target: Q2, lines: [xy1, xy2], coherence: {Q_int: 3.0e6, T_phi: 200us}, sigma_f_MHz: 14,
+    detuning_MHz: [-300, 300], EJ_over_EC: [50, 100], J_MHz: [1, 8], max_drive_MHz: 60, grid: [61, 8], max_rounds: 4, tol: 3%}`` → 校验后的设置。
+    两个比特的精确 f01、非谐性和它们的 g 必须都在 targets 里 (优化改写的就是这五个数)。"""
+    where = f"load_meta: {path}: codesign"
+    need = {"control", "target", "lines", "coherence", "detuning_MHz", "EJ_over_EC", "J_MHz", "max_drive_MHz"}
+    if not isinstance(tbl, dict) or set(tbl) - _CODESIGN_KEYS or need - set(tbl):
+        raise QuantumDslError(f"{where} needs keys {sorted(need)} (optional {sorted(_CODESIGN_KEYS - need)}), got {tbl!r}")
+
+    def pair(key, kind, ok=lambda a, b: a < b):
+        v = tbl[key]
+        if not (isinstance(v, list) and len(v) == 2 and all(isinstance(x, kind) and not isinstance(x, bool) for x in v)
+                and ok(*v)):
+            raise QuantumDslError(f"{where}: bad {key}: {v!r}")
+        return v
+
+    num = (int, float)
+    out = {"control": tbl["control"], "target": tbl["target"], "lines": pair("lines", str, lambda a, b: a != b),
+           "detuning_MHz": pair("detuning_MHz", num), "EJ_over_EC": pair("EJ_over_EC", num, lambda a, b: 20 < a < b < 200),
+           "J_MHz": pair("J_MHz", num, lambda a, b: 0 < a < b)}
+    fields_ = {(c.get("qubit") or frozenset(c.get("pair", ())), c["field"]) for c in (targets or {}).get("checks", ())}
+    want = {(q, f) for q in (tbl["control"], tbl["target"]) for f in ("f01_exact_GHz", "anharmonicity_exact_MHz")}
+    want.add((frozenset((tbl["control"], tbl["target"])), "g_MHz"))
+    if want - fields_:
+        raise QuantumDslError(f"{where}: targets must give f01_exact_GHz and anharmonicity_exact_MHz of both qubits and "
+                              f"their g_MHz — the loop rewrites them")
+    coh = tbl["coherence"]
+    try:                                         # PyYAML (YAML 1.1) 把 3.0e6 读成字符串, 所以过一遍 float
+        q_int, t_phi = float(coh["Q_int"]), parse_quantity(coh["T_phi"]) * 1e9
+        if not (set(coh) == {"Q_int", "T_phi"} and 0 < q_int < math.inf and coh["T_phi"].strip().endswith("s") and t_phi > 0):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, AttributeError, QuantumDslError):
+        raise QuantumDslError(f"{where}: coherence must be {{Q_int: 3.0e6, T_phi: 200us}}, got {coh!r}") from None
+    out["coherence"] = {"Q_int": q_int, "T_phi_ns": t_phi}
+    sig, rounds, tol = tbl.get("sigma_f_MHz", 0), tbl.get("max_rounds", 4), tbl.get("tol", "3%")
+    out["grid"] = pair("grid", int, lambda a, b: min(a, b) >= 2) if "grid" in tbl else [61, 8]
+    top = tbl["max_drive_MHz"]
+    if isinstance(top, bool) or not isinstance(top, num) or not top > 0:
+        raise QuantumDslError(f"{where}: max_drive_MHz (peak Rabi frequency) must be > 0, got {top!r}")
+    out["max_drive_MHz"] = float(top)
+    if isinstance(sig, bool) or not isinstance(sig, num) or sig < 0 or not isinstance(rounds, int) or rounds < 1:
+        raise QuantumDslError(f"{where}: sigma_f_MHz must be >= 0 and max_rounds a positive int, got {sig!r} / {rounds!r}")
+    if not (isinstance(tol, str) and tol.endswith("%")):
+        raise QuantumDslError(f"{where}: tol must be a percentage like '3%', got {tol!r}")
+    return {**out, "sigma_f_MHz": float(sig), "max_rounds": rounds, "tol": float(tol[:-1]) / 100}
+
+
 def _circuit_model(tbl, path) -> dict:
     """circuit_model 键白名单 + 带量纲量解析成 SI (E_J 系 → Hz, L_J → H, f_r → Hz, Z0 / R → Ω)。
     条目内的键与取值由 solve_circuit_model 查 (那里有完整报错)。"""
@@ -365,4 +416,5 @@ def load_meta(path) -> Meta:
         targets=targets,
         tune=_tune(doc["tune"], targets, path) if "tune" in doc else {},
         gates=_gates(doc["gates"], path) if "gates" in doc else [],
+        codesign=_codesign(doc["codesign"], targets, path) if "codesign" in doc else {},
     )

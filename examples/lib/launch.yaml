@@ -1,0 +1,8 @@
+# launch — 引线焊盘: 打线的方焊盘 + 渐变到 CPW 宽度。外挂面 P, 电学归连进来的 CPW (控制线 / 馈线)。
+# 局部坐标: 原点 = CPW 口, 外法向 +x, 焊盘在 -x 一侧; 用 rot 转到芯片的其他边。
+schema: quantum-dsl/template/1
+params: {w: 10, gap: 6, pad_w: 150, pad_l: 150, taper: 150}
+layers: {metal: conductor}
+external: {P: {faces: pad(), layer: metal}}
+etch: [{faces: pocket(), layer: metal}]
+ports: {P: {x: 0, y: 0, a: 0, w: w}}

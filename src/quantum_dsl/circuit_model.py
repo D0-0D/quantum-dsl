@@ -135,6 +135,7 @@ class CircuitModelResult:
     method: str = "lumped_oscillator_inverse_cap"
     resonators: tuple[ResonatorResult, ...] = ()
     readout: tuple[ReadoutResult, ...] = ()
+    network: dict | None = None    # 带符号的网络矩阵 (docs/physics.md §15.4): modes, inverse_cap_per_fF, ports, eta
 
 
 # ---------------------------------------------------------------------------
@@ -680,7 +681,14 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
                 qubit=q.name, resonator=name, beta=beta, g_MHz=g_hz / 1e6, chi_MHz=chi / 1e6,
                 T1_purcell_us=1e6 / gamma_p if gamma_p > 0 else math.inf))
 
+    # 门仿真用的网络矩阵, 符号全部保留: J_ab = 4e²·[C'⁻¹]_ab, 端口电压 V_p 加的驱动是 2e·η_kp·V_p·n_k, η = C'⁻¹·c̃。
+    # c̃ 是上面消去共模后的互容, 所以只取动力学自由度 (结模 + 腔) 的块。
+    inv = [[v * _F_PER_FF for v in r[:n_dyn]] for r in cinv[:n_dyn]]
+    network = {"modes": [p[0] for p in parsed] + [r[0] for r in res_parsed],
+               "inverse_cap_per_fF": inv,
+               "ports": [pt["name"] for pt in ports],
+               "eta": [[sum(a * b for a, b in zip(row_k, c)) for _, c in port_modes] for row_k in inv]}
     return CircuitModelResult(qubits=tuple(qubit_results),
                               couplings=tuple(couplings),
                               resonators=tuple(res_results),
-                              readout=tuple(readout))
+                              readout=tuple(readout), network=network)

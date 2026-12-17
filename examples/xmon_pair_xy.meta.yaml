@@ -1,0 +1,72 @@
+# xmon_pair_xy.meta.yaml — 带控制线的两比特芯片 (xmon_pair_xy.layout.yaml): 指标、版图优化与门误差闭环。
+#   build(meta, out, solve=True)  一次正向求解
+#   tune(meta, out)               按 targets 调版图 (FEM 在环)
+#   codesign(meta, out)           tune ↔ 门误差优化, 自动改写频率 / 非谐性 / 耦合三类指标
+schema: quantum-dsl/meta/1
+
+layout: xmon_pair_xy.layout.yaml
+layers:
+  m1: {kind: conductor, gds: [1, 0]}
+  jj: {kind: junction,  gds: [20, 0]}
+
+materials:
+  substrate: {eps_r: 11.45, thickness_um: 500}
+airbox: {top_um: 600, bottom_um: 800, side_um: 200}
+mesh: {max_size_um: 140, min_size_um: 10}
+solver: {type: electrostatic, order: 2, outer_boundary: open}
+
+# 馈线两头各接匹配负载, 从耦合点看是并联的 Z0/2; 控制线一头开路、一头接匹配源, R = Z0 (10/6 µm 截面, Z0 = 51.0 Ω)。
+circuit_model:
+  ports:
+    - {name: feed, net: FL, R: 25.5Ohm}
+    - {name: xy1, net: XY1, R: 51Ohm}
+    - {name: xy2, net: XY2, R: 51Ohm}
+
+# 初始指标与 xmon_pair_tune 相同 (4.8 / 5.0 GHz, g = 8 MHz), 另加控制线: 经控制线的 T1 取 300 µs (Barends 2013 的设计值)。
+targets:
+  source: 初始演示指标; 频率、非谐性与耦合由 codesign 改写
+  qubits:
+    Q1: {anharmonicity_exact_MHz: -250, f01_exact_GHz: 4.8, T1_port_us: 300,
+         tol: {anharmonicity_exact_MHz: 1%, f01_exact_GHz: 1%, T1_port_us: 10%}}
+    Q2: {anharmonicity_exact_MHz: -250, f01_exact_GHz: 5.0, T1_port_us: 300,
+         tol: {anharmonicity_exact_MHz: 1%, f01_exact_GHz: 1%, T1_port_us: 10%}}
+  couplings: [{pair: [Q1, Q2], g_MHz: 8, tol: 3%}]
+  resonators:
+    R1: {f_r_GHz: 7.2, kappa_MHz: 0.4, tol: {f_r_GHz: 0.2%, kappa_MHz: 10%}}
+    R2: {f_r_GHz: 7.45, kappa_MHz: 0.4, tol: {f_r_GHz: 0.2%, kappa_MHz: 10%}}
+  readout:
+    - {pair: [Q1, R1], chi_MHz: -0.2, tol: 5%}
+    - {pair: [Q2, R2], chi_MHz: -0.2, tol: 5%}
+
+tune:
+  knobs:
+    - {param: Q1.arm_L, target: Q1.anharmonicity_exact_MHz, law: -1, bounds: [150, 500]}
+    - {param: Q2.arm_L, target: Q2.anharmonicity_exact_MHz, law: -1, bounds: [150, 500]}
+    - {param: Q1.xy_gap, target: Q1.T1_port_us, law: 2, bounds: [45, 400]}
+    - {param: Q2.xy_gap, target: Q2.T1_port_us, law: 2, bounds: [45, 400]}
+    - {param: Q1.ro_gap, target: Q1~R1.chi_MHz, law: -1, bounds: [4, 60]}
+    - {param: Q2.ro_gap, target: Q2~R2.chi_MHz, law: -1, bounds: [4, 60]}
+    - {param: R1.length.f_r, target: R1.f_r_GHz, law: 1}
+    - {param: R2.length.f_r, target: R2.f_r_GHz, law: 1}
+    - {param: T1.tap_h, target: R1.kappa_MHz, law: 2, bounds: [20, 600]}
+    - {param: T2.tap_h, target: R2.kappa_MHz, law: 2, bounds: [20, 600]}
+    - {param: Q1.at.1, target: Q1~Q2.g_MHz, law: -3, bounds: [360, 1000]}
+    - {param: Q1.E_J, target: Q1.f01_exact_GHz}
+    - {param: Q2.E_J, target: Q2.f01_exact_GHz}
+  max_iter: 10
+
+# 门误差闭环。coherence 是材料假设: Q_int 3e6 (4.8 GHz 处 T1 约 100 µs), 纯退相位 200 µs;
+# sigma_f_MHz = 激光退火后单个比特的频率偏差 (Hertzberg 2021), 每个偏差情形各自重新标定脉冲。
+codesign:
+  control: Q1
+  target: Q2
+  lines: [xy1, xy2]
+  coherence: {Q_int: 3.0e6, T_phi: 200us}
+  sigma_f_MHz: 14
+  detuning_MHz: [-300, 300]      # f(control) − f(target)
+  EJ_over_EC: [50, 100]          # 下界按电荷噪声定: 50 时 f01 的电荷色散约 10 kHz
+  J_MHz: [1, 8]
+  max_drive_MHz: 60              # 峰值 Rabi 频率上限, 与 20 ns 的 X 门 (峰值约 47 MHz) 同一量级
+  grid: [61, 8]                  # (频率差, J) 粗扫点数; 双光子共振的窄峰另外加密, 不靠这里的间距
+  max_rounds: 4
+  tol: 3%

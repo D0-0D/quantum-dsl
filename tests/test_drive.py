@@ -35,6 +35,22 @@ def test_neutral_and_signs():
         assert np.all(eta == 0)
 
 
+def test_network_matches_voltage_drive():
+    """``solve_circuit_model`` 的 network 段 (带符号逆电容与电压系数) 与 ``voltage_drive`` 逐位一致: 浮动比特, 两个端口。"""
+    from quantum_dsl import solve_circuit_model
+    rng = np.random.default_rng(1)
+    m = rng.uniform(0.1, 5, (6, 6))
+    m = (m + m.T) / 2
+    np.fill_diagonal(m, 0)
+    c = np.diag(m.sum(1) + rng.uniform(10, 50, 6)) - m
+    net = solve_circuit_model("abcdpq", c.tolist(), [{"name": "A", "islands": ["a", "b"], "L_J": 1e-8},
+                                                     {"name": "B", "islands": ["d", "c"], "L_J": 1e-8}],
+                              ports=[{"name": n, "net": n, "R": 50.0} for n in "pq"]).network
+    inv, eta = voltage_drive("abcdpq", c, ["ab", "dc"], ["p", "q"], shunts_fF={})
+    assert net["modes"] == ["A", "B"] and net["ports"] == ["p", "q"]
+    assert np.allclose(net["inverse_cap_per_fF"], inv, rtol=1e-12) and np.allclose(net["eta"], eta, rtol=1e-12)
+
+
 def test_carrier(tmp_path):
     pytest.importorskip("gmsh")
     meta = tmp_path/"chip.meta.yaml"

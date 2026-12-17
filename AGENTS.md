@@ -13,7 +13,7 @@
 
 ## 项目是什么
 
-`quantum_dsl` 是描述超导量子芯片版图的工具，源码在 `src/quantum_dsl/`，约 5500 行，只有 Python 接口，没有命令行。
+`quantum_dsl` 是描述超导量子芯片版图的工具，源码在 `src/quantum_dsl/`，约 6600 行，只有 Python 接口，没有命令行。
 
 输入是一份几何文件和一份 meta 文件 `*.meta.yaml`。几何文件可以是 Gmsh 的 `.geo`（长度单位微米），也可以是用 template 拼成的 layout 文件 `*.layout.yaml`。软件依次做以下几步：
 
@@ -22,6 +22,7 @@
 3. 由电容矩阵计算比特、耦合和读出腔的参数。
 4. 可选：按 target 自动调整版图参数（`tune:`）。
 5. 可选：仿真单比特门和两比特门的误差（`gates:`，需要可选依赖 `.[gates]`）。
+6. 可选：两比特芯片上，按门误差自动改写设计指标并重调版图（`codesign:`，依赖同上）。
 
 功能规格与对应测试见 [`docs/SPEC.md`](docs/SPEC.md)。
 
@@ -30,7 +31,7 @@
 conda 环境是 `qdsl313`，里面有 Python 3.13、gmsh、gdstk、shapely、pytest 和 supergrad。环境变量 `PALACE_BIN` 和 `HWLOC_COMPONENTS=-gl` 已经设好。
 
 ```bash
-# 全部测试: 121 条通过, 6 条跳过, 约 8 分钟
+# 全部测试: 139 条通过, 6 条跳过, 约 10 分钟
 ~/miniconda3/envs/qdsl313/bin/python -m pytest tests/ -q
 
 # 需要 Palace 的两焊盘求解测试, 约 3 分钟

@@ -1,0 +1,27 @@
+# xmon_pair_xy.layout.yaml — 带控制线的两比特芯片: xmon_pair 的版图 + 每比特一条 XY 控制线 + 四个引线焊盘。
+#   Q1、Q2 臂尖隔地相对 (直接电容耦合); 东侧各一条 λ/2 读出腔挂同一条馈线; 控制线从背向另一比特的臂端接入, 开路端停在臂端外 xy_gap 处, 结在西臂端。
+#   控制线 net = 路由步骤名 XY1 / XY2 (两端都是外挂面); 馈线 net = FL (两头各接一个引线焊盘)。
+# 走线的位置要唯一: 引线焊盘正对开路端, 控制线走直线; 读出腔的 region 在 x = 345–645 处才有高度, 蛇形只能放在那里。
+# 否则布线器在等长的几种走法之间随微小的几何变化切换, 控制线 T1 会跳一倍, 优化不收敛。
+# 综合与联合优化见 xmon_pair_xy.md。
+schema: quantum-dsl/layout/1
+templates: [lib]
+steps:
+  - {template: xmon, name: Q2, at: [0, 0], mirror: x, params: {xy: 1}, layers: {metal: m1, jj: jj}, E_J: 13GHz}
+  - {template: xmon, name: Q1, at: [0, 500], params: {xy: 1}, layers: {metal: m1, jj: jj}, E_J: 12GHz}
+  - {template: launch, name: P1, at: [0, 1600], rot: -90, layers: {metal: m1}}
+  - {template: launch, name: P2, at: [0, -1100], rot: 90, layers: {metal: m1}}
+  - {template: cpw_route, name: XY1, from: Q1.XY, to: P1.P, params: {R: 40, gap: 6, lead: 20}, layers: {metal: m1}}
+  - {template: cpw_route, name: XY2, from: Q2.XY, to: P2.P, params: {R: 40, gap: 6, lead: 20}, layers: {metal: m1}}
+  - {template: pad, name: FL, at: [1451, 200], params: {w: 10, h: 4200, gap: 6}, layers: {metal: m1}}
+  - {template: launch, name: P3, at: [1451, 2400], rot: -90, layers: {metal: m1}}
+  - {template: launch, name: P4, at: [1451, -2000], rot: 90, layers: {metal: m1}}
+  - {template: cpw_route, name: FN, from: FL.N, to: P3.P, params: {R: 40, gap: 6, lead: 20}, layers: {metal: m1}}
+  - {template: cpw_route, name: FS, from: FL.S, to: P4.P, params: {R: 40, gap: 6, lead: 20}, layers: {metal: m1}}
+  - {template: feed_tap, name: T1, at: [1446, 900], layers: {metal: m1}}
+  - {template: feed_tap, name: T2, at: [1446, -500], layers: {metal: m1}}
+  - {template: cpw_route, name: R1, from: Q1.RO, to: T1.T, params: {R: 40, gap: 6, lead: 60},
+     length: {mode: half_wave, f_r: 7.2GHz, film_nm: 200}, region: [[80, 260, 1411, 1000], [345, 260, 645, 2400]]}
+  - {template: cpw_route, name: R2, from: Q2.RO, to: T2.T, params: {R: 40, gap: 6, lead: 60},
+     length: {mode: half_wave, f_r: 7.45GHz, film_nm: 200}, region: [[80, -800, 1411, 160], [345, -2000, 645, 160]]}
+ground: {sheet: {layer: m1, margin_um: 200}}

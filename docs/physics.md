@@ -9,7 +9,7 @@
 | 1–7 | 为什么只做静电仿真、仿真区域怎么建、金属怎么表示、单位、网格与收敛、golden value | [`physics/electrostatics.md`](physics/electrostatics.md) |
 | 8–11 | 由电容矩阵计算比特和读出腔的参数、静态 ZZ、与 eigenmode 求解的比较、共面波导公式、各项检查、按 block 求解的适用范围 | [`physics/circuit.md`](physics/circuit.md) |
 | 12–14 | 与 Sung 等 2021、Chen 等 2025 两篇论文的比较，Palace 的内存与时间 | [`physics/validation.md`](physics/validation.md) |
-| 15 | 门仿真的模型与方法、对 Gambetta 等 2011 的复现、有 spectator qubit 时的单比特门 | [`physics/gates.md`](physics/gates.md) |
+| 15 | 门仿真的模型与方法、对 Gambetta 等 2011 的复现、有 spectator qubit 时的单比特门、带控制线的两比特芯片上门误差与器件参数的联合优化 | [`physics/gates.md`](physics/gates.md) |
 | 16 | 参考文献 | 本页 |
 
 ## 16. 参考文献与出处
@@ -44,6 +44,10 @@
 - [G4] Magesan, E. & Gambetta, J. M., "Effective Hamiltonian models of the cross-resonance gate", Phys. Rev. A 101, 052308 (2020)（一阶 ZX / IX）。
 - [G5] Rigetti, C. & Devoret, M., Phys. Rev. B 81, 134507 (2010)；Chow, J. M. et al., Phys. Rev. Lett. 107, 080502 (2011)（CR 门）。
 - [G6] Pedersen, L. H., Møller, N. M. & Mølmer, K., "Fidelity of quantum operations", Phys. Lett. A 367, 47 (2007)（含泄漏的平均门保真度）。
+- [G7] Ni, X., Zhao, H.-H., Wang, L., Wu, F. & Chen, J., "Integrating quantum processor device and control optimization in a gradient-based framework", npj Quantum Inf. 8, 106 (2022) / arXiv:2112.12509（器件参数与控制脉冲的联合梯度优化）。
+- [G8] Kandala, A. et al., "Demonstration of a high-fidelity CNOT gate for fixed-frequency transmons with engineered ZZ suppression", Phys. Rev. Lett. 127, 130501 (2021) / arXiv:2011.07050（直接 CNOT；器件 B 的 ZZ）。
+- [G9] Abad, T., Fernández-Pendás, J., Frisk Kockum, A. & Johansson, G., "Universal fidelity reduction of quantum operations from weak dissipation", Phys. Rev. Lett. 129, 150504 (2022) / arXiv:2110.15883（式 12，退相干的一阶贡献）。
+- [G10] Hertzberg, J. B. et al., "Laser-annealing Josephson junctions for yielding scaled-up superconducting quantum processors", npj Quantum Inf. 7, 129 (2021) / arXiv:2009.00781（频率偏差 14 MHz；表 I 的频率碰撞条件）。
 
 ### Palace 的源码与文档（awslabs/palace）
 

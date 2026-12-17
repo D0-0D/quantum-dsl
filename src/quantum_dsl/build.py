@@ -220,6 +220,7 @@ def _results_doc(cap, subsystems, cm) -> dict:
         if model.resonators:
             doc["hamiltonian"]["resonators"] = [asdict(r) for r in model.resonators]
             doc["hamiltonian"]["readout"] = [asdict(r) for r in model.readout]
+        doc["hamiltonian"]["network"] = model.network
     return doc
 
 

@@ -485,6 +485,40 @@ gates:
 - 已经有 results 时不必重跑有限元：`quantum_dsl.simulate_gates(yaml.safe_load(open(".../results.yaml"))["hamiltonian"], load_meta(m).gates)`。
 - 只演化门涉及的比特，spectator qubit 和读出腔不参与，也不含退相干。计算条件、精度对照与具体数字见 physics §15。
 
+### 3.7 门误差闭环 `codesign:`（`examples/xmon_pair_xy.meta.yaml`，要 `pip install -e '.[gates]'`）
+
+`codesign:` 让程序按门误差改写设计指标：先用 `tune` 把 target 落实到版图，再标定门、算误差，然后优化器件参数得到新的 target，如此循环。芯片须是两个接地或浮动的 transmon，各带一条控制线（声明为 `circuit_model.ports`）。
+
+```yaml
+codesign:
+  control: Q1                    # CNOT 的控制比特
+  target: Q2
+  lines: [xy1, xy2]              # 两个比特各自控制线的 port 名, 顺序同上
+  coherence: {Q_int: 3.0e6, T_phi: 200us}
+  sigma_f_MHz: 14
+  detuning_MHz: [-300, 300]
+  EJ_over_EC: [50, 100]
+  J_MHz: [1, 8]
+  max_drive_MHz: 60
+  grid: [61, 8]
+  max_rounds: 4
+  tol: 3%
+```
+
+| 键 | 必填 | 说明 |
+|---|---|---|
+| `control` / `target` / `lines` | 必填 | 比特名与控制线的 port 名 |
+| `coherence` | 必填 | 材料假设：`Q_int` 是比特的内禀品质因数，`T_phi` 是纯退相位时间。经控制线、馈线和读出腔的衰减由版图算出，不在这里写 |
+| `detuning_MHz` / `EJ_over_EC` / `J_MHz` | 必填 | 优化范围：控制比特频率减目标比特频率、两个比特的 E_J/E_C（须在 20 与 200 之间）、耦合 J。门误差偏好大的 \|α\|，`EJ_over_EC` 通常停在下界，所以下界要按电荷噪声来定：E_J/E_C = 50 时 f01 随偏置电荷变化约 10 kHz，40 时约 70 kHz，而目标函数不含这一项 |
+| `max_drive_MHz` | 必填 | 驱动幅度上限，按峰值 Rabi 频率计。不设上限时优化会选择控制链路给不出来的强驱动 |
+| `sigma_f_MHz` | 可选，默认 0 | 单个比特频率的制造偏差。误差对它取平均，每个偏差情形各自重新标定脉冲 |
+| `grid` | 可选，默认 `[61, 8]` | 首轮在（频率差，J）平面上粗扫的点数。控制比特双光子共振（频率差 = −α/2）的峰只有约 2 MHz 宽，程序在峰上自动加密取点，不靠这里的间距 |
+| `max_rounds` / `tol` | 可选，默认 4 / `3%` | 轮数上限；预计的相对改善小于 `tol` 时停止 |
+
+`targets:` 里必须有两个比特的 `f01_exact_GHz`、`anharmonicity_exact_MHz` 和它们的 `g_MHz`，`tune:` 里要有对应的 knob，因为优化改写的就是这五个数。其余 target（读出、`T1_port_us`）保持不变。
+
+运行：`codesign(meta, out, workers=N)`。标定、粗扫和器件优化都用 N 个进程，所以调用脚本要写 `if __name__ == "__main__":`。中断后用 `resume=True` 续跑，已有 `tune.yaml` 的轮次不重新求解。
+
 ## 4. layout 与 template（`*.layout.yaml`，schema `quantum-dsl/layout/1`）
 
 这一节讲怎么用 layout 文件和 template 来拼出芯片几何。想复用现成器件 template 的人看 §4.1 和 §4.3；想自己写 template 的人再看 §4.2 和 §4.5。
@@ -516,7 +550,8 @@ template 库在 `examples/lib/`：
 | template | 说明 |
 |---|---|
 | `pad` | 矩形焊盘 |
-| `xmon` | 接地 Xmon |
+| `xmon` | 接地 Xmon。`ro: 1` 画读出桨；`xy: 1` 画控制线的开路端（占北臂端，结移到西臂端） |
+| `launch` | 引线焊盘，渐变到 CPW 宽度，只有 external face |
 | `cpw_meander` | 连接型，定长 meander CPW |
 | `cpw_route` | 连接型，带自动 routing（`planner: cpw`）。两个 port 不必正对；可以横平竖直地走、用拼接的区域、走自由角度 |
 | `feed_tap` | 读出腔接直通 feedline 用的耦合焊盘，只有 external face |
@@ -779,15 +814,21 @@ EndIf
 ```yaml
 # xmon — 接地 Xmon: 十字导体 + 同形 moat (蚀刻) + 北臂端结 + 可选读出耦合桨 (外挂面 RO, 电学归读出腔)。
 schema: quantum-dsl/template/1
-params: {arm_w: 30, arm_L: 340, gap: 32, jj_w: 2, ro: 1, ro_gap: 20, ro_pad_w: 20, ro_pad_h: 120, ro_w: 10}
+params: {arm_w: 30, arm_L: 340, gap: 32, jj_w: 2, ro: 1, ro_gap: 20, ro_pad_w: 20, ro_pad_h: 120, ro_w: 10,
+         xy: 0, xy_gap: 60, xy_w: 10, xy_cut: 6, xy_l: 20}
 layers: {metal: conductor, jj: junction}
 islands: {island: {faces: island(), layer: metal}}
-external: {RO: {faces: ro_pad(), layer: metal, if: ro}}           # 由本模板画, net 由连到 RO 口的连线决定
+external:                                                          # 由本模板画, net 由连到同名口的路由决定
+  RO: {faces: ro_pad(), layer: metal, if: ro}
+  XY: {faces: xy_end(), layer: metal, if: xy}
 etch:
   - {faces: moat(), layer: metal}
   - {faces: ro_pocket(), layer: metal, if: ro}
+  - {faces: xy_pocket(), layer: metal, if: xy}
 junction: {a: island, b: ground, x1: jj_x1, y1: jj_y1, x2: jj_x2, y2: jj_y2, width: jj_w, layer: jj}
-ports: {RO: {x: ro_x, y: 0, a: 0, w: ro_w, if: ro}}               # 端面中点 (局部), 外法向 rad, 宽 = CPW 宽
+ports:                                                             # 端面中点 (局部), 外法向 rad, 宽 = CPW 宽
+  RO: {x: ro_x, y: 0, a: 0, w: ro_w, if: ro}
+  XY: {x: 0, y: xy_y, a: xy_a, w: xy_w, if: xy}
 ```
 
 `xmon.geo` 的输出：
@@ -801,6 +842,8 @@ ports: {RO: {x: ro_x, y: 0, a: 0, w: ro_w, if: ro}}               # 端面中点
 
 - 得到 `metal::m1::Q1::island` 和 `jj::jj::Q1::jj`，external face 等待有 route 连到 `Q1.RO`。
 - `circuit_model.qubits` 里得到 `{name: Q1, island: Q1, E_J: …}`。
+
+`params: {xy: 1}` 另画一段控制线的开路端，external face 是 `XY`，要有 route 连到 `Q1.XY`。它占用北臂端，结随之移到西臂端；`xy_gap` 是臂端到开路端面的距离，决定驱动强度和经控制线的 T1。
 
 写 `params: {ro: 0}` 可以关掉 readout paddle。这时没有 external face，这个比特可以单独成一份 layout。
 

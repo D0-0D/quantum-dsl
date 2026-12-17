@@ -39,6 +39,8 @@ meta 文件里写了 `extract.blocks` 时，芯片被分成几个 block 分别�
 
 `tune()` 在 `build()` 之上循环：每一轮修改版图参数、重新求解，直到 target 全部满足。
 
+`codesign()` 在 `tune()` 之上再循环一层：版图达到 target 后，用求得的电容矩阵标定两比特芯片上的门，算出总误差，再对器件参数求梯度，改写 target，回到 `tune()`，直到门误差不再改善。
+
 ## 3. 导体的命名
 
 `.geo` 文件里每个有意义的面都有一个名字，由 `::` 分隔的四段组成：`role::layer::component::primitive`。
@@ -58,7 +60,7 @@ meta 文件里写了 `extract.blocks` 时，芯片被分成几个 block 分别�
 
 ## 4. 模块
 
-源码在 `src/quantum_dsl/`，共 18 个文件，约 5500 行。下面按用途分组。表中「需求」一列是 [`SPEC.md`](SPEC.md) 里对应条目的名字。
+源码在 `src/quantum_dsl/`，共 20 个文件，约 6600 行。下面按用途分组。表中「需求」一列是 [`SPEC.md`](SPEC.md) 里对应条目的名字。
 
 读取输入：
 
@@ -68,7 +70,7 @@ meta 文件里写了 `extract.blocks` 时，芯片被分成几个 block 分别�
 | `units.py` | `parse_length` 把带单位的长度转成微米；`parse_quantity` 把带单位的物理量转成国际单位制 | 单位 |
 | `geo.py` | `load_geo` 读入几何，返回所有已命名的面和包围盒；`parse_physical_name` 检查四段式名字 | .geo 加载 |
 | `_gmsh.py` | 管理 gmsh 的会话，提供 `geo_model()` 上下文管理器 | — |
-| `meta.py` | `load_meta` 读入 meta 文件，检查每一级的键名，把结参数换算成数值 | meta 加载、targets、tune、门仿真 |
+| `meta.py` | `load_meta` 读入 meta 文件，检查每一级的键名，把结参数换算成数值 | meta 加载、targets、tune、门仿真、门误差闭环 |
 | `cells.py` | `rounded_polygon` 给多边形倒圆角；`emit_geo` 生成 `.geo` 文本 | 圆角 cell |
 
 生成版图：
@@ -96,7 +98,8 @@ meta 文件里写了 `extract.blocks` 时，芯片被分成几个 block 分别�
 | `cpw.py` | `lumped_cpw`、`guided_wavelength` 计算共面波导的特征阻抗、波长和单位长度参数 | CPW |
 | `tune.py` | `tune` 按 target 反复调整版图参数 | tune |
 | `gates.py` | `simulate_gates` 仿真单比特 X 门和两比特 CR 门，给出门误差 | 门仿真 |
-| `drive.py` | `voltage_drive` 从指定电压端口和浮动结的 Maxwell 矩阵求有符号逆电容、电压系数 | 尚未接入流程 |
+| `codesign.py` | `codesign` 在版图优化和门误差之间循环，按门误差改写频率、非谐性、耦合三类 target；另有两比特门的快速传播、标定和器件参数优化 | 门误差闭环 |
+| `drive.py` | `voltage_drive` 从指定电压端口和浮动结的 Maxwell 矩阵求有符号逆电容、电压系数 | 只用于核对 `circuit_model` 的 `network` 段 |
 
 ### 模块之间的依赖
 
@@ -110,7 +113,8 @@ cpw             被 layout 使用（按频率确定连线长度）
 route           被 layout 使用（自动布线 template）
 gds、mesh、palace、layout、meta、circuit_model   被 build 使用
 build、meta、circuit_model、units                被 tune 使用
-gates           被 build、tune 使用
+gates           被 build、tune、codesign 使用
+tune            被 codesign 使用
 ```
 
 模块顶层的 import 没有循环。`circuit_model` 处理孤立导体时需要 `assemble`，这个 import 写在函数内部。
@@ -138,6 +142,7 @@ gates           被 build、tune 使用
 | `converge(meta, out, scales=(1.0, 0.6))` | 字典 | 各档网格分别求解，比较最细的两档 |
 | `tune(meta, out)` | 字典 | meta 文件须有 `layout:`、`targets:`、`tune:` |
 | `simulate_gates(hamiltonian, gates)` | 列表，每个门一项 | 需要安装可选依赖 `.[gates]` |
+| `codesign(meta, out, workers=1, resume=False)` | 字典 | meta 文件须有 `targets:`、`tune:`、`codesign:`；需要 `.[gates]`。`workers` 是标定与优化用的进程数，调用脚本要有 `if __name__ == "__main__":` |
 | `assemble(cells, keep)` | `AssembledMatrix` | `keep` 里的名字拼错时报错 |
 | `lumped_cpw(...)`、`guided_wavelength(...)` | 共面波导参数 | 注意这两个函数的长度单位是米，频率单位是赫兹 |
 | `resonator_lumped_lc(f_res_hz, z0_ohm, mode)` | `(C_r, L_r)` | `mode` 取 `half_wave` 或 `quarter_wave` |

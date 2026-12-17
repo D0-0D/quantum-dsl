@@ -368,3 +368,24 @@ def test_geo_step_connect_adopts_external_faces(tmp_path):
     _write(tmp_path / "etch.geo", 'SetFactory("OpenCASCADE");\nh = news; Rectangle(h) = {200, 0, 0, 5, 5};\ne() = {h};\n')
     with pytest.raises(QuantumDslError, match="mm"):
         compile_steps(pad + "- {geo: etch.geo, etch: e(), layers: mm}")
+
+
+def test_xy_control_line_layout(tmp_path):
+    """带控制线的两比特芯片: 控制线由 xmon 的开路端 + 路由 + 引线焊盘并成一个 net; 画控制线时结移到西臂端;
+    ``xy`` 默认关, 旧例子的几何不变。"""
+    from quantum_dsl import build_gds, compile_layout, load_geo, load_meta
+    m = load_meta(EXAMPLES / "xmon_pair_xy.meta.yaml")
+    lay = compile_layout(m)
+    names = {p.name for p in load_geo(lay).physicals}
+    nets = {n.split("::")[2] for n in names if n.startswith("metal::")}
+    assert nets == {"Q1", "Q2", "R1", "R2", "FL", "XY1", "XY2"}
+    assert {n for n in names if n.startswith("metal::m1::XY1::")} == {"metal::m1::XY1::XY", "metal::m1::XY1::P",
+                                                                       "metal::m1::XY1::cpw"}
+    up, down = lay.ports["Q1.XY"], lay.ports["Q2.XY"]          # 两条线从背向对方的臂端接入
+    assert up.y > 500 + 170 and down.y < -170 and up.x == pytest.approx(0) == down.x
+    assert math.sin(up.a) == pytest.approx(1) and math.sin(down.a) == pytest.approx(-1)
+
+    import gdstk
+    (cell,) = gdstk.read_gds(str(build_gds(lay, m, tmp_path / "a.gds"))).top_level()
+    jj = sorted(p.bounding_box() for p in cell.polygons if p.layer == 20)
+    assert all(b[1][0] == pytest.approx(-170, abs=0.01) and b[1][0] - b[0][0] == pytest.approx(32, abs=0.01) for b in jj)

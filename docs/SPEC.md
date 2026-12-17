@@ -18,6 +18,7 @@
 3. 由电容矩阵计算电路参数：比特的充电能、频率、非谐性，比特之间的耦合强度，读出腔的频率、线宽等。
 4. 可选：按给定的 target 自动调整版图参数（`tune`）。
 5. 可选：仿真单比特门和两比特门，给出门误差（用 SuperGrad）。
+6. 可选：对两比特芯片，按门误差自动改写频率、非谐性和耦合的 target，再调整版图，循环到误差不再改善（`codesign`）。
 
 **软件不做什么。** 不依赖 qiskit_metal；不支持旧版的 `.metal.yaml` 输入和旧版的 YAML template 引擎；不提供命令行工具，只有 Python 接口。
 
@@ -58,6 +59,7 @@ extract: {blocks: [{name: A, components: [A]}]}             # 可选: 按 block 
 targets: {...}                                              # 可选: target 与允许偏差
 tune: {...}                                                 # 可选: 按 target 自动调整版图
 gates: [{name: XA, kind: x_drag, qubit: A, t_gate: 20ns}]   # 可选: 门仿真
+codesign: {...}                                             # 可选: 门误差与 target 的闭环
 subsystems: [...]                                           # 可选: 原样写进结果文件的附加记录
 ```
 
@@ -332,13 +334,26 @@ gates:
 
 测试：`test_gates.py`（复现论文第 III 节高斯脉冲的 0.198 / 0.0160 / 0.0030、二阶解与第 V 节、能级与 ZZ 的解析值、相互作用绘景与实验室坐标系的一致性、transmon 上的 DRAG 优化、CR 优化）、`test_gates_gamma.py`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_gates_stage_in_build_and_tune`、`::test_gates_missing_dependency_raises_before_fem`
 
+**门误差闭环**
+
+`codesign(meta, out)` 用于带两条控制线的两比特芯片。meta 文件同时写 `targets:`、`tune:` 和 `codesign:`（键见 grammar §3.7）。模型和数值方法见 physics §15.4。
+
+- 每一轮依次做三件事：用 `tune` 把 target 落实到版图；用求得的电容矩阵标定门、计算总误差；以这个器件为起点优化器件参数，得到新的 target。预计的改善小于 `tol` 时停止。
+- 优化改写的 target 只有五个：两个比特的 `f01_exact_GHz`（控制比特的频率保持不变）、`anharmonicity_exact_MHz` 和它们的 `g_MHz`。读出和控制线的 target 不动。
+- 耦合 J、每条控制线对每个比特的驱动系数、经控制线和读出腔的 T1 都来自同一张电容矩阵，符号保留。结果文件的 `hamiltonian.network` 段给出带符号的逆电容块和电压系数。
+- 总误差 = 单比特层（同一套脉冲的 X⊗I、I⊗X、X⊗X 取平均）+ CNOT，两项都计入泄漏和退相干，只允许门后加虚 Z。
+- 误差对制造偏差取平均。取点钉在频率差与 |α₁| 之比上，并在双光子共振处加密，设计值移动时不会漏掉窄峰。
+- 输出：`round_<k>/`（该轮 `tune` 的全部产物和 `gates.yaml`）、`scan.yaml`（首轮的误差图）、`valleys.yaml`（各候选谷的优化结果）、`codesign.yaml`（逐轮的 target、预计误差、版图实现后的误差）。
+- 测试：`test_codesign.py`（能级对电荷基对角化、传播对独立积分器、梯度对差分、退相干系数对 Lindblad 方程、读出腔对二阶微扰、退相干积分对多能级主方程、制造偏差取点对密积分、对制造偏差平均后的梯度对差分、meta 检查）、`test_layout.py::test_xy_control_line_layout`、`test_drive.py::test_network_matches_voltage_drive`
+
 **门仿真周边工具**
 
-下面三个脚本在 `tools/` 下，不属于 `build` 的流程，单独运行：
+下面几个脚本在 `tools/` 下，不属于 `build` 的流程，单独运行：
 
 - `tools/crosstalk_1q.py`：有 spectator qubit 时的单比特门（physics §15.2）。
 - `tools/eigen_check.py`：用 Palace 的 eigenmode 求解核对由静电结果算出的频率（physics §8.3）。
 - `tools/gambetta2011.py`：逐图复现 Gambetta 等 2011。
+- `tools/codesign_check.py`、`tools/codesign_plot.py`：门误差闭环结果的前向核对与出图（physics §15.4）。
 
 测试：`test_crosstalk_1q.py`、`test_eigen_check.py`（其中一条需要 Palace）
 
@@ -362,7 +377,7 @@ gates:
 
 ## 5. 验收标准
 
-1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 127 条测试，121 条通过，6 条跳过（跳过的是需要 Palace 的；没装门仿真依赖时相关测试也会跳过）。
+1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 145 条测试，139 条通过，6 条跳过（跳过的是需要 Palace 的；没装门仿真依赖时相关测试也会跳过）。
 2. 设置 `QDSL_RUN_PALACE=1` 后，two_pads 的求解测试通过。用的是 Palace 0.16。在 WSL 上必须设置 `HWLOC_COMPONENTS=-gl`。
 3. 设置 `QDSL_RUN_PALACE_SUNG=1` 后，sung 的求解测试通过。这个算例有 1850 万个未知量，内存峰值约 154 GB，需要 384 GB 内存的机器。
 4. 全程不使用 qiskit_metal。
