@@ -199,6 +199,21 @@ def _resonators_from(subsystems) -> list:
             for s in subsystems if s.get("kind") == "cpw_resonator" and "z0_ohm" in s]
 
 
+def _check_half_wave_ends(cm, route_ends) -> None:
+    """λ/2 腔的两个开路端各接一个比特 → raise。基模在两端的电压反号, 而电路模型里腔只有一个节点电压: 经腔的比特间耦合
+    符号相反, 大小也不对 (传输线的 1/sin πx 变成 2x/π(1 − x²), x = f01/f_r; docs/physics.md §8.1)。一端接馈线时 g、χ、κ、
+    Purcell 只用到互容的大小, 不受影响。``route_ends`` 见 Layout: 只认识两端直接连到比特模板的路由, 手写 .geo 没有端点信息。"""
+    owner = {i: j["name"] for j in _junctions_from_meta(cm) for i in j["islands"]}
+    for r in cm.get("resonators") or []:
+        ends = [sorted({owner[i] for i in isl if i in owner}) for isl in route_ends.get(r.get("net"), ())]
+        if r.get("mode") == "half_wave" and ends and all(ends):
+            raise QuantumDslError(
+                f"build: half_wave resonator {r.get('name')!r} has qubits at both open ends ({ends[0]} and {ends[1]}) — its "
+                f"fundamental mode has opposite voltages there, which the single-node LC model cannot represent: the "
+                f"qubit-qubit coupling would get the wrong sign and size (docs/physics.md §8.1). Use solve=False for "
+                f"the GDS / mesh / Palace config only")
+
+
 def _results_doc(cap, subsystems, cm) -> dict:
     """求解产物 ``results.yaml`` 的内容 (整片与分块共用)。
     调用方自己决定传哪些 subsystems / circuit_model 条目 (分块只传标签落在块里的那些)。"""
@@ -313,6 +328,8 @@ def build(meta, out_dir, solve: bool = False, blocks=None, *, gates: bool = True
             list(circuit_model.get("resonators") or []), _resonators_from(lay.subsystems), "resonator")
         subsystems += lay.subsystems
         result["layout"] = lay
+        if solve:                                     # 只出版图和网格时用不到电路模型
+            _check_half_wave_ends(circuit_model, lay.route_ends)
     else:
         src, stem, inputs = m.geo_path, m.geo_path.stem, [m.path, m.geo_path]
     _check_target_names(m.targets, circuit_model, m.gates)

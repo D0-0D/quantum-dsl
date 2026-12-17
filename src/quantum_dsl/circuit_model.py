@@ -434,6 +434,8 @@ def solve_circuit_model(labels, maxwell_fF, junctions, resonators=(), ports=(),
                     ``E_J`` (焦耳) / ``squid: {E_J1, E_J2, flux}`` 三选一。
         resonators: dict 列表 ``{name, net, f_r (Hz, 画出那条线的裸频率), Z0 (Ω),
                     mode: quarter_wave|half_wave, drawn: full|claw (默认 full)}``。
+                    ⚠ 腔只有一个节点电压, λ/2 腔两端各接一个比特时比特间耦合的符号和大小都错 (physics §8.1); 矩阵里看不出端点,
+                    这里不检查, 版图路线由 build 在求解前拦下。
         ports:      dict 列表 ``{name, net, R (Ω)}``: 外接负载的导体 (直通馈线从耦合点看是 Z0/2)。
         floating:   net 名列表: 电中性浮岛, 总电荷为零, 消去后只留下它中介的电容。
 

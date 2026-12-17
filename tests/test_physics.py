@@ -364,6 +364,37 @@ def test_readout_chain_closed_form():
         7.0 * math.sqrt(cr / ((85.1 * (cr + 907.0) - 25.0) / 85.1)), rel=1e-12)
 
 
+def test_half_wave_bus_coupling_is_outside_the_lumped_model():
+    """λ/2 腔两端各接一个比特时集总模型的适用边界 (build 因此报错)。对称电路分成偶模和奇模, 等效耦合 J = (f_偶 − f_奇)/2。
+    参考值 = 「LC 比特 — C_g — 传输线 — C_g — LC 比特」的精确本征频率: 从一端看, 偶 / 奇模的线导纳是 i·tan(θ/2)/Z0 与
+    −i·cot(θ/2)/Z0, θ = πf/f_r。集总模型的 J 符号相反, 大小是它的 (2x/π(1 − x²))·sin πx 倍, x = f01/f_r。"""
+    import numpy as np
+    from scipy.optimize import brentq
+    from quantum_dsl import solve_circuit_model
+    f_r, f_q, z0, cq, cg = 7.0e9, 5.0e9, 50.0, 80e-15, 5e-15
+    lq = 1 / ((2 * math.pi * f_q) ** 2 * (cq + cg))
+
+    def mode_hz(y_line):                                     # y_line(θ/2): 线导纳的虚部
+        def y(f):
+            w, b = 2 * math.pi * f, y_line(math.pi * f / f_r / 2)
+            return w * cq - 1 / (w * lq) + w * cg * b / (w * cg + b)
+        return brentq(y, 0.98 * f_q, 1.02 * f_q)
+    exact = (mode_hz(lambda t: math.tan(t) / z0) - mode_hz(lambda t: -1 / math.tan(t) / z0)) / 2e6
+
+    c_r = 1e15 / (4 * f_r * z0)                              # π/(2ωZ0), fF
+    r = solve_circuit_model(("A", "B", "R"), [[85.0, 0.0, -5.0], [0.0, 85.0, -5.0], [-5.0, -5.0, 2 * c_r + 10.0]],
+                            [{"name": q, "islands": [q], "L_J": lq} for q in "AB"],
+                            resonators=[{"name": "R", "net": "R", "f_r": f_r, "Z0": z0, "mode": "half_wave"}])
+    root_l = np.diag([1 / lq, 1 / lq, (2 * math.pi * f_r) ** 2 * c_r * 1e-15]) ** 0.5
+    w2, v = np.linalg.eigh(root_l @ (np.array(r.network["inverse_cap_per_fF"]) * 1e15) @ root_l)
+    f = np.sqrt(w2) / (2 * math.pi)                          # 升序: 两个比特模, 再是腔
+    even, odd = sorted((0, 1), key=lambda k: -v[0, k] * v[1, k])
+    lumped = (f[even] - f[odd]) / 2e6
+    x = f_q / f_r
+    assert exact == pytest.approx(1.49, abs=0.01) and lumped == pytest.approx(-1.09, abs=0.01)
+    assert lumped / exact == pytest.approx(-2 * x / (math.pi * (1 - x * x)) * math.sin(math.pi * x), rel=0.01)
+
+
 @pytest.mark.parametrize("mode", ["half_wave", "quarter_wave"])
 def test_floating_island_loads_the_resonator(mode):
     """浮岛 X 夹在腔的开路端与地之间, 相当于端部多一个串联电容 C_RX·C_XG/(C_RX + C_XG)。参考值 = 传输线端部接这个电容时

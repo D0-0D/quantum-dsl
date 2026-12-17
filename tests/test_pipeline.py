@@ -374,6 +374,28 @@ def test_feedline_port_gives_kappa_and_port_t1(tmp_path, monkeypatch):
     assert math.inf > ro["T1_purcell_us"] == pytest.approx(ref.readout[0].T1_purcell_us, rel=1e-12)
 
 
+def test_half_wave_resonator_between_two_qubits_is_rejected(tmp_path, monkeypatch):
+    """λ/2 腔两个开路端各接一个比特: 集总模型给不出正确的比特间耦合 (与传输线的对照在 test_physics), 网格化之前 raise。
+    版图按频率定长生成的腔条目与 meta 手写的条目都要拦住; 只出版图和网格时不拦。"""
+    from quantum_dsl import QuantumDslError, build
+    src = yaml.safe_load((EXAMPLES / "cpw_route_demo.layout.yaml").read_text(encoding="utf-8"))
+    src["templates"], src["steps"] = [str(EXAMPLES / "lib")], src["steps"][:3]           # Q1.RO ── R1 ── Q2.RO
+
+    def meta(name, length, **extra):
+        src["steps"][2]["length"] = length
+        (tmp_path / f"{name}.layout.yaml").write_text(yaml.safe_dump(src), encoding="utf-8")
+        (tmp_path / name).mkdir()
+        return _meta_copy(tmp_path / name, "cpw_route_demo.meta.yaml", layout=str(tmp_path / f"{name}.layout.yaml"), **extra)
+    _fake_palace(monkeypatch, lambda run: pytest.fail("Palace 不该被调用"))
+    auto = meta("auto", {"mode": "half_wave", "f_r": "20GHz", "film_nm": 200})           # 半波长约 3 mm
+    by_hand = meta("by_hand", {"mode": "fixed", "L": "3000um"}, circuit_model={
+        "resonators": [{"name": "bus", "net": "R1", "f_r": "20GHz", "Z0": "51Ohm", "mode": "half_wave"}]})
+    for m, name in ((auto, "R1"), (by_hand, "bus")):
+        with pytest.raises(QuantumDslError, match=rf"{name}.*both open ends \(\['Q1'\] and \['Q2'\]\)"):
+            build(m, tmp_path / "out", solve=True)
+    assert Path(build(auto, tmp_path / "out")["config"]).exists()
+
+
 def test_tune_closes_the_loop_and_emits_a_plain_config(tmp_path, monkeypatch):
     """契约「tune」: 几何旋钮 A.w (pad 模板参数, 缺省 = 模板默认 80) 按比例律 C_Σ ∝ w (law 1) + 对数割线迭代,
     结旋钮 A.L_J (meta qubit) 在缓存的 C 上二分求根命中 f01_exact; 终版 = 普通 layout + meta (可再编译), 带 results / tune.yaml。

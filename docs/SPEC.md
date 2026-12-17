@@ -196,10 +196,11 @@ subsystems: [...]                                           # 可选: 原样写�
 其他：
 
 - 版图里按频率确定长度的连线会自动登记为读出腔，频率取画出长度对应的不带负载的频率。
+- λ/2 腔两端各接一个比特时，集总模型给不出正确的比特间耦合，`build(solve=True)` 在网格化之前报错。只能识别两端直接连到比特模板的连线（physics §8.1）。
 - `targets` 可以对 `resonators` 和 `readout` 里的量提 target。
 - `transmon_from_spectrum(f01, α)` 由频率和非谐性反推 `(E_C, E_J)`。
 
-测试：`test_physics.py::test_transmon_exact_levels_limits`、`::test_transmon_from_spectrum_inverts_exact_levels`、`::test_readout_chain_closed_form`、`::test_readout_chain_declarations_are_strict`、`::test_floating_island_loads_the_resonator`、`test_flipchip.py::test_port_decay_of_a_floating_qubit_eliminates_the_common_mode`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_readout_resonator_generated_from_layout_and_checked`、`::test_feedline_port_gives_kappa_and_port_t1`
+测试：`test_physics.py::test_transmon_exact_levels_limits`、`::test_transmon_from_spectrum_inverts_exact_levels`、`::test_readout_chain_closed_form`、`::test_readout_chain_declarations_are_strict`、`::test_floating_island_loads_the_resonator`、`::test_half_wave_bus_coupling_is_outside_the_lumped_model`、`test_flipchip.py::test_port_decay_of_a_floating_qubit_eliminates_the_common_mode`、`test_frontend.py::test_load_meta_readout_targets_and_tune_strict`、`test_pipeline.py::test_readout_resonator_generated_from_layout_and_checked`、`::test_feedline_port_gives_kappa_and_port_t1`、`::test_half_wave_resonator_between_two_qubits_is_rejected`
 
 ### 4.4 用 template 生成版图
 
