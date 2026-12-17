@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """联合优化例子的图: 版图、误差图与优化路径、误差随频率差的变化、逐轮误差分解、CNOT 波形与目标比特的响应。
 
-    PYTHONPATH=src python tools/codesign_plot.py <codesign 输出目录> <出图目录> [名字=目录 …]
+    PYTHONPATH=src python tools/codesign_plot.py <codesign 输出目录> <出图目录>
 
-终版 = 循环的最后一轮。各轮目录和后面附加的对照目录都要有 gates.yaml 与 codesign_check 写出的 check.yaml、detuning.yaml。
+终版 = 循环的最后一轮。第 0 轮与最后一轮的目录都要有 gates.yaml 与 codesign_check 写出的 check.yaml、detuning.yaml。
 版图里的标注位置只对应 examples/xmon_pair_xy。"""
 import math
 import sys
@@ -174,7 +174,7 @@ def waveform(dev, b, dst, levels=5, spn=50):
     plt.close(fig)
 
 
-def main(src, dst, *extra):
+def main(src, dst):
     src, dst = Path(src), Path(dst)
     dst.mkdir(parents=True, exist_ok=True)
     rounds = []
@@ -186,9 +186,8 @@ def main(src, dst, *extra):
     layout(max(final.glob("iter_*/*.gds"), key=lambda p: int(p.parent.name.split("_")[-1])), dst / "xmon_pair_xy_layout.png")      # 最后一次迭代
     error_map(load(src / "scan.yaml"), rounds, dst / "xmon_pair_xy_map.png")
     detuning_curve(load(final / "detuning.yaml"), g["device"], 14.0, dst / "xmon_pair_xy_detuning.png")
-    row = lambda name, d: (name, load(d / "gates.yaml")["nominal"], load(d / "check.yaml")["spread_mean_dense"])
-    budget([row("初始指标", src / "round_0"), *(row(n, Path(d)) for n, d in (e.split("=", 1) for e in extra)), row("优化结果", final)],
-           dst / "xmon_pair_xy_budget.png")
+    row = lambda name, d: (name, (c := load(d / "check.yaml"))["nominal"], c["spread_mean_dense"])
+    budget([row("初始指标", src / "round_0"), row("优化结果", final)], dst / "xmon_pair_xy_budget.png")
     waveform(g["device"], g["nominal"], dst / "xmon_pair_xy_cnot.png")
 
 

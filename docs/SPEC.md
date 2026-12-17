@@ -372,7 +372,7 @@ meta 文件里写了 `gates:` 时，`build(solve=True)` 在求出电路参数之
 
 ## 5. 验收标准
 
-1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 153 条测试，147 条通过，6 条跳过（都需要 Palace；没装 `.[gates]` 时门仿真和 `codesign` 的测试也会跳过）。
+1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 154 条测试，148 条通过，6 条跳过（都需要 Palace；没装 `.[gates]` 时门仿真和 `codesign` 的测试也会跳过）。
 2. 设置 `QDSL_RUN_PALACE=1` 后，two_pads 的求解测试通过。用的是 Palace 0.16。在 WSL 上必须设置 `HWLOC_COMPONENTS=-gl`。
 3. 设置 `QDSL_RUN_PALACE_SUNG=1` 后，sung 的求解测试通过。这个算例有 1850 万个未知量，内存峰值约 154 GB，需要 384 GB 内存的机器。
 4. 全程不使用 qiskit_metal。

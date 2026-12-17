@@ -42,15 +42,15 @@ if __name__ == "__main__":                 # 标定用多进程, 这一行不能
 | 非谐性，Q1 / Q2（MHz） | −250 / −250 | −291 / −279 |
 | g（MHz） | 8.0 | 4.7 |
 | 两个比特的中心距（µm） | 515 | 570 |
-| 单比特层 + CNOT 的误差 | 1.27% | 0.21% |
-| 计入 14 MHz 制造偏差后的平均误差 | 3.15% | 0.25% |
+| 单比特层 + CNOT 的误差 | 1.22% | 0.21% |
+| 计入 14 MHz 制造偏差后的平均误差 | 2.63% | 0.25% |
 
 误差以退相干为主，取决于假设的 Q_int = 3×10⁶ 和 Tφ = 200 µs。结果是仿真，没有流片。
 
 ## 核对与出图
 
 ```bash
-# 换步长、能级数, 放进读出腔, 加串扰, 再用 1 MHz 密网格重算制造偏差的平均 (64 核约 10 分钟)
+# 换步长、能级数, 放进读出腔, 加串扰, 再用 1 MHz 密网格重算制造偏差的平均 (每点反复用邻近点的脉冲重标, 64 核约 20–40 分钟)
 PYTHONPATH=src python tools/codesign_check.py build/xy/round_1/results.yaml build/xy/round_1/gates.yaml \
     examples/xmon_pair_xy.meta.yaml build/xy/round_1/check.yaml 60
 ```

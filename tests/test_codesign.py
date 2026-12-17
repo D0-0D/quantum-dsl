@@ -323,3 +323,25 @@ def test_retarget_rewrites_only_design_targets(tmp_path):
     assert b["targets"]["qubits"]["Q2"]["f01_exact_GHz"] == 4.7 and b["targets"]["couplings"][0]["g_MHz"] == 5.0
     assert b["targets"]["qubits"]["Q1"]["T1_port_us"] == a["targets"]["qubits"]["Q1"]["T1_port_us"]
     assert {k: v for k, v in a.items() if k != "targets"} == {k: v for k, v in b.items() if k != "targets"}
+
+
+def test_dense_average_escapes_bad_calibrations(monkeypatch):
+    """codesign_check 的密网格: 有些点单独标定时停在差得多的 CNOT 极小里, 用邻近取点的脉冲重标后要能出来; 单比特层不受影响。"""
+    monkeypatch.syspath_prepend(str(EXAMPLE.parents[1] / "tools"))
+    K = importlib.import_module("codesign_check")
+
+    def budget(dev, p, coh=None, spn=25):
+        return {"layer_1q": p["t_x"], "cnot": p["t_cnot"], "total": p["t_x"] + p["t_cnot"], "t_cnot_ns": p["t_cnot"], "pulses": p}
+
+    def calibrate(dev, coh, start=None, restarts=True, **kw):
+        d = (dev["f"][0] - dev["f"][1]) * 1e3
+        if start:                                          # 从邻点出发: CNOT 留在邻点的极小, 单比特层这次反而差
+            return budget(dev, {"x": 0, "t_x": 9e-3, "cnot": 0, "t_cnot": start["t_cnot"]})
+        return budget(dev, {"x": 0, "t_x": 1e-3, "cnot": 0, "t_cnot": 8e-2 if 200 <= d < 206 else 2e-3})      # 连着 6 个坏点
+    monkeypatch.setattr(K, "calibrate", calibrate)
+    monkeypatch.setattr(K, "error_budget", budget)
+    monkeypatch.setattr(K, "scan", lambda devs, coh, workers=1, **kw: [calibrate(d, coh) for d in devs])
+    mean, centre, curve = K.dense({"f": [4.8, 4.6]}, COH, 14.0)
+    assert len(curve) == 139 and curve[69]["detuning_MHz"] == pytest.approx(200)
+    assert mean == pytest.approx(3e-3) and centre["total"] == pytest.approx(3e-3)
+    assert all(r["total"] == pytest.approx(3e-3) for r in curve)
