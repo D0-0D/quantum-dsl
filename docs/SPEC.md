@@ -123,8 +123,9 @@ subsystems: [...]                                           # 可选: 原样写�
 
 - `build_mesh(source, meta, out)` 返回 `Mesh`，包含导体标签 `.labels`、各导体的面组 `.conductor_groups`、单元数 `.num_cells` 等。
 - 金属按没有厚度的面处理，imprint 在芯片介质与真空的交界面上，作为边界面参加仿真。金属面不在芯片表面上时报错。
+- `mesh.refine` 列出若干个框，框内的导体边缘用更小的单元。不写时网格不变。框内没有导体边缘，或尺寸不比 `min_size_um` 小时报错。
 - 生成的网格为空时报错。
-- 测试：`test_pipeline.py::test_build_mesh_two_pads`
+- 测试：`test_pipeline.py::test_build_mesh_two_pads`、`test_mesh_refine_box`
 
 **Palace**
 
@@ -149,7 +150,7 @@ subsystems: [...]                                           # 可选: 原样写�
 
 **网格收敛**
 
-- `converge(meta, out, scales=(1.0, 0.6))` 把 `mesh.max_size_um` 和 `mesh.min_size_um` 同时乘以每个比例，各求解一次，结果放在 `out/mesh_x<s>/`，返回 `{runs, convergence, doc}`。
+- `converge(meta, out, scales=(1.0, 0.6))` 把 `mesh.max_size_um` 和 `mesh.min_size_um` （以及 `mesh.refine` 里的尺寸）同时乘以每个比例，各求解一次，结果放在 `out/mesh_x<s>/`，返回 `{runs, convergence, doc}`。
 - `convergence.yaml` 记录最细两档之间的相对变化，计算方式是（细 − 次细）/ |细|，对电容矩阵的每个元素和每个电路参数都算。
 - 测试：`test_pipeline.py::test_converge_scales_mesh_and_diffs_finest_two`、`test_live.py::test_two_pads_converge`
 
@@ -213,6 +214,7 @@ subsystems: [...]                                           # 可选: 原样写�
 - 手写 `.geo` 的步骤只能添加几何，不能改动前面步骤已经画好的。
 - 连接两个 port 的 template 要求两个 port 正对（自动布线 template 除外）。连线宽度取自 port。给了目标长度或目标频率时，长度用 `guided_wavelength` 算出并严格满足。
 - 手写步骤可以用 `connect: {net: [端口]}` 把 template 留出的面归到某个导体上，效果与用连接 template 相同。
+- 地的外框默认由金属的包围盒外扩 `margin_um` 得到，也可以用 `box` 直接给出芯片边界；金属超出 `box` 时报错。
 - `.inputs` 包括 `.geo` 里用 `Include` 引入的宏文件，包括多层嵌套引入的。
 
 下列情况报错：
@@ -370,7 +372,7 @@ meta 文件里写了 `gates:` 时，`build(solve=True)` 在求出电路参数之
 
 ## 5. 验收标准
 
-1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 145 条测试，139 条通过，6 条跳过（都需要 Palace；没装 `.[gates]` 时门仿真和 `codesign` 的测试也会跳过）。
+1. Python 3.13 下运行 `pytest tests/ -q` 没有失败。目前共 153 条测试，147 条通过，6 条跳过（都需要 Palace；没装 `.[gates]` 时门仿真和 `codesign` 的测试也会跳过）。
 2. 设置 `QDSL_RUN_PALACE=1` 后，two_pads 的求解测试通过。用的是 Palace 0.16。在 WSL 上必须设置 `HWLOC_COMPONENTS=-gl`。
 3. 设置 `QDSL_RUN_PALACE_SUNG=1` 后，sung 的求解测试通过。这个算例有 1850 万个未知量，内存峰值约 154 GB，需要 384 GB 内存的机器。
 4. 全程不使用 qiskit_metal。

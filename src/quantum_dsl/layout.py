@@ -983,7 +983,7 @@ class Layout:
         sheets = []
         if g != "none":
             if not isinstance(g, dict) or set(g) != {"sheet"}:
-                raise QuantumDslError(f"layout: ground must be 'none' or {{sheet: {{layer, margin_um}}}}")
+                raise QuantumDslError("layout: ground must be 'none' or {sheet: {layer, margin_um | box}}")
             sheets = g["sheet"] if isinstance(g["sheet"], list) else [g["sheet"]]
         done_layers = set()
         for sh in sheets:
@@ -1002,8 +1002,17 @@ class Layout:
             for t in cond:
                 bb = self.gmsh.model.getBoundingBox(2, t)
                 x0, y0, x1, y1 = min(x0, bb[0]), min(y0, bb[1]), max(x1, bb[3]), max(y1, bb[4])
-            rect = self.occ.addRectangle(x0 - margin, y0 - margin, 0,
-                                         (x1 - x0) + 2 * margin, (y1 - y0) + 2 * margin)
+            x0, y0, x1, y1 = x0 - margin, y0 - margin, x1 + margin, y1 + margin
+            if "box" in sh:                            # 芯片外框: 直接给矩形, 不由金属的包围盒推出
+                box = sh["box"]
+                if "margin_um" in sh or not (isinstance(box, list) and len(box) == 4
+                                             and all(isinstance(v, (int, float)) for v in box)):
+                    raise QuantumDslError(f"layout ground.sheet: box must be [x0, y0, x1, y1] (um), without margin_um; got {sh}")
+                if not (box[0] < x0 and box[1] < y0 and x1 < box[2] and y1 < box[3]):
+                    raise QuantumDslError(f"layout ground.sheet: metal spans {[round(v, 3) for v in (x0, y0, x1, y1)]} um, "
+                                          f"outside box {box}")
+                x0, y0, x1, y1 = box
+            rect = self.occ.addRectangle(x0, y0, 0, x1 - x0, y1 - y0)
             tools = [(2, t) for lay, t in self.etch if lay == layer]
             if tools:
                 out, _ = self.occ.cut([(2, rect)], tools, removeObject=True, removeTool=True)

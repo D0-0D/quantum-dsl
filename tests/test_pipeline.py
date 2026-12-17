@@ -73,6 +73,31 @@ def test_build_mesh_two_pads(two_pads_mesh):
     assert mesh.num_volume_cells > 0
 
 
+def test_mesh_refine_box(two_pads_mesh, tmp_path):
+    """mesh.refine: 只在框内的导体边缘加密; 框内没有边缘、尺寸不比全局小时报错。"""
+    from dataclasses import replace
+    import gmsh
+    from quantum_dsl import QuantumDslError, build_mesh
+    meta, base = two_pads_mesh
+    size = meta.mesh["min_size_um"]
+
+    def mesh(box, h):
+        return build_mesh(EXAMPLES / "two_pads.geo", replace(meta, mesh={**meta.mesh, "refine": [{"box": box, "min_size_um": h}]}),
+                          tmp_path / "r.msh")
+
+    def nodes(path, x0, x1):                       # 落在 z = 0、|y| < 45、x0 < x < x1 的节点数
+        gmsh.open(str(path))
+        _, xyz, _ = gmsh.model.mesh.getNodes()
+        gmsh.model.remove()
+        return sum(x0 < x < x1 and abs(y) < 45 and abs(z) < 1e-6 for x, y, z in zip(xyz[::3], xyz[1::3], xyz[2::3]))
+    fine = mesh([-60, -60, 60, 60], size / 2)
+    assert nodes(fine.path, -50, 50) > 2 * nodes(base.path, -50, 50)            # 两块焊盘相对的一侧
+    assert nodes(fine.path, 80, 130) < 1.3 * nodes(base.path, 80, 130)          # 框外不变密
+    for box, h, msg in (([500, 500, 600, 600], size / 2, "no conductor edge"), ([-60, -60, 60, 60], size, "min_size_um")):
+        with pytest.raises(QuantumDslError, match=msg):
+            mesh(box, h)
+
+
 def test_palace_config_shape(two_pads_mesh, tmp_path):
     """契约「Palace」: Electrostatic, order 2, 每个导体一个 Terminal。"""
     from quantum_dsl import palace_config
