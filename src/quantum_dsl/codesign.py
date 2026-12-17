@@ -88,7 +88,7 @@ def device_from_results(hamiltonian: dict, control: str, target: str, lines, *, 
     返回 f (裸 f01, GHz)、r (E_J/E_C)、J (GHz, 取正: 必要时把一个比特的 n 反号)、xi (串扰的几何部分, 2×2)、gamma1 (经全部 port
     与读出腔的衰减, 1/ns)、eta (2×2, 电压系数)。下标 0 = 控制比特, 1 = 目标比特。
 
-    ``inverse_cap`` 的 2×2 子块相当于令腔上的电荷为零, 而 ω < ω_r 时腔经自身电感近似接地, 两者给出的 η 差约 7%, 所以先把腔节点接地
+    ``inverse_cap`` 的 2×2 子块相当于令腔上的电荷为零, 而 ω < ω_r 时腔经自身电感近似接地, 控制线靠近腔时两者给出的 η 能差 6–7%, 所以先把腔节点接地
     再求逆。``resonators=True`` 时改为把全部读出腔 (各取 3 能级) 留在模型里, 用于核对。"""
     import numpy as np
 

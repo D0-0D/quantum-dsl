@@ -29,9 +29,10 @@ circuit_model:
     - {name: xy1, net: XY1, R: 51Ohm}
     - {name: xy2, net: XY2, R: 51Ohm}
 
-# 初始指标与 xmon_pair_tune 相同 (4.8 / 5.0 GHz, g = 8 MHz), 另加控制线: 经控制线的 T1 取 300 µs (Barends 2013 的设计值)。
+# 初始指标与 xmon_pair_tune 相同: 按单个比特的常用取值选定, 没有考虑两个比特之间的频率碰撞 (Q1 只比 Q2 的 1→2 跃迁高 50 MHz)。
+# 经控制线的 T1 取 300 µs (Barends 2013 的设计值)。
 targets:
-  source: 初始演示指标; 频率、非谐性与耦合由 codesign 改写
+  source: 初始指标, 按单个比特的常用取值选定; 频率、非谐性与耦合由 codesign 改写
   qubits:
     Q1: {anharmonicity_exact_MHz: -250, f01_exact_GHz: 4.8, T1_port_us: 300,
          tol: {anharmonicity_exact_MHz: 1%, f01_exact_GHz: 1%, T1_port_us: 10%}}
