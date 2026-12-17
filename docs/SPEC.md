@@ -353,7 +353,7 @@ gates:
 下面几个脚本在 `tools/` 下，不属于 `build` 的流程，单独运行：
 
 - `tools/crosstalk_1q.py`：有 spectator qubit 时的单比特门（physics §15.2）。
-- `tools/eigen_check.py`：用 Palace 的 eigenmode 求解核对由静电结果算出的频率（physics §8.3）。
+- `tools/eigen_check.py`：用 Palace 的 eigenmode 求解核对由静电结果算出的频率（physics §8.3），包括带载片的倒装芯片。
 - `tools/gambetta2011.py`：逐图复现 Gambetta 等 2011。
 - `tools/codesign_check.py`、`tools/codesign_plot.py`：门误差闭环结果的前向核对与出图（physics §15.4）。
 

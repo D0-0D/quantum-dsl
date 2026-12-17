@@ -260,7 +260,7 @@ eigenmode 求解的设置与 Palace 官方的 transmon 例子相同：结用线�
 
 结必须接在两块实际的导体之间，所以 two_pads 在这里采用结跨接两个焊盘 A、B 的floating 接法。§7 的 9.3989 GHz 是每个焊盘各自对地接结的情形，公式相同，数值不能直接比较。
 
-工具是 `tools/eigen_check.py`，它复用正常流程的网格，只把结所在的面改成 port 面。例子是 `examples/two_pads_eigen*`，测试是 `test_eigen_check.py`。
+工具是 `tools/eigen_check.py`，它复用正常流程的网格，只把结所在的面改成 port 面。倒装芯片的载片也按 `materials.carrier` 计入，介电常数与静电求解相同。例子是 `examples/two_pads_eigen*`，测试是 `test_eigen_check.py`。
 
 #### 结果
 
