@@ -184,6 +184,12 @@ def test_layout_discipline_raises_not_silent(tmp_path):
     lay = compile_steps("- {template: xmon, name: Q, layers: {metal: m, jj: j}, params: {ro: 0}, E_J: 12GHz}",
                         ground="{sheet: {layer: m, margin_um: 100}}")
     assert lay.qubits[0]["island"] == "Q" and "Q.RO" not in lay.ports
+    # 外框也可以直接给; 金属出框、与 margin_um 同写、格式不对都报错
+    pad = "- {template: pad, name: A, params: {gap: 6}, layers: {metal: m}}"
+    compile_steps(pad, ground="{sheet: {layer: m, box: [-300, -200, 100, 500]}}")
+    for bad in ("box: [-300, -200, 20, 500]", "box: [-300, -200, 100, 500], margin_um: 5", "box: 300"):
+        with pytest.raises(QuantumDslError, match="box"):
+            compile_steps(pad, ground=f"{{sheet: {{layer: m, {bad}}}}}")
 
 
 # ---------------------------------------------------------------- 词汇扩展
@@ -382,10 +388,32 @@ def test_xy_control_line_layout(tmp_path):
     assert {n for n in names if n.startswith("metal::m1::XY1::")} == {"metal::m1::XY1::XY", "metal::m1::XY1::P",
                                                                        "metal::m1::XY1::cpw"}
     up, down = lay.ports["Q1.XY"], lay.ports["Q2.XY"]          # 两条线从背向对方的臂端接入
-    assert up.y > 500 + 170 and down.y < -170 and up.x == pytest.approx(0) == down.x
+    assert up.y > 560 + 170 and down.y < -170 and up.x == pytest.approx(-850) == down.x
     assert math.sin(up.a) == pytest.approx(1) and math.sin(down.a) == pytest.approx(-1)
 
     import gdstk
     (cell,) = gdstk.read_gds(str(build_gds(lay, m, tmp_path / "a.gds"))).top_level()
     jj = sorted(p.bounding_box() for p in cell.polygons if p.layer == 20)
-    assert all(b[1][0] == pytest.approx(-170, abs=0.01) and b[1][0] - b[0][0] == pytest.approx(32, abs=0.01) for b in jj)
+    assert all(b[1][0] == pytest.approx(-1020, abs=0.01) and b[1][0] - b[0][0] == pytest.approx(32, abs=0.01) for b in jj)
+    (x0, y0), (x1, y1) = cell.bounding_box()                   # 芯片外框由 ground.sheet.box 给出
+    assert (x0, y0, x1, y1) == pytest.approx((-2500, -2220, 2500, 2780), abs=0.01)
+
+
+def test_xy_example_routes_do_not_switch():
+    """xmon_pair_xy 的可调参数走到 bounds 的各个端点时走线都排得出来, 且读出腔每条腿的 x 不动 (≤ 2 µm):
+    布线器一旦换走法, 电容会跳, tune 不收敛。只规划, 不画图。"""
+    import yaml
+    from quantum_dsl import route
+    doc = yaml.safe_load((EXAMPLES / "xmon_pair_xy.layout.yaml").read_text(encoding="utf-8"))
+    step = {s["name"]: s for s in doc["steps"]}
+    for name, y0, tap_y, lengths in (("R1", (480, 700), 1250, (7700, 8300)), ("R2", (0, 0), -690, (7450, 8020))):
+        p, seen = step[name]["params"], []
+        assert step["T" + name[1]]["at"] == [845, tap_y]
+        for y in y0:
+            for port in (-850 + 240 / 2 + 4 + 20, -850 + 400 / 2 + 60 + 20):       # 臂长与 ro_gap 的两个极端
+                for length in lengths:
+                    prims = route.plan_cpw((port, y, 0.0), (845 - 46, tap_y, 0.0), p["R"], length=length, width=22,
+                                           region=step[name]["region"], n_legs=p["n_legs"], lead=p["lead"])
+                    seen.append([e[1] for e in prims if e[0] == "line" and abs(e[1] - e[3]) < 1e-6])
+        assert {len(v) for v in seen} == {p["n_legs"] + 1}
+        assert all(max(c) - min(c) <= 2 for c in zip(*seen))
