@@ -21,7 +21,7 @@
 pip install -e '.[gmsh,gds,test]'          # 或用本机 conda env qdsl313; 门仿真与 codesign 另加 .[gates] (SuperGrad + jax)
 export PYTHONPATH=src                       # 未 pip install 时
 
-python -m pytest tests/ -q                  # 139 passed, 6 skipped (~11 min; 跳过的需要 Palace; 没装 .[gates] 时门仿真的测试也跳过)
+python -m pytest tests/ -q                  # 148 passed, 6 skipped (~11 min; 跳过的需要 Palace; 没装 .[gates] 时门仿真的测试也跳过)
 python -c "from quantum_dsl import build; print(build('examples/two_pads.meta.yaml', 'build/two_pads'))"
                                             # GDS + GDS 预览 PNG + 网格 + Palace config + manifest (~4 s, 不需要 Palace)
 

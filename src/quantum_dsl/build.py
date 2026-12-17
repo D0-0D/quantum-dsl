@@ -478,6 +478,8 @@ def converge(meta, out_dir, scales=(1.0, 0.6)) -> dict:
     runs, docs, rows = [], [], []
     for s in ss:
         sizes = {k: s * float(m.mesh[k]) for k in ("max_size_um", "min_size_um")}
+        if m.mesh.get("refine"):
+            sizes["refine"] = [{**b, "min_size_um": s * b["min_size_um"]} for b in m.mesh["refine"]]
         r = build(replace(m, mesh={**m.mesh, **sizes}), out / f"mesh_x{s:g}", solve=True, gates=False)
         runs.append(r)
         docs.append(yaml.safe_load(Path(r["results"]).read_text(encoding="utf-8")))

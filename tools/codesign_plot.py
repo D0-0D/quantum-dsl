@@ -1,7 +1,10 @@
 #!/usr/bin/env python
 """联合优化例子的图: 版图、误差图与优化路径、误差随频率差的变化、逐轮误差分解、CNOT 波形与目标比特的响应。
 
-    PYTHONPATH=src python tools/codesign_plot.py <codesign 输出目录> <终版目录 (含 *.gds, results.yaml, gates.yaml, 可选 detuning.yaml)> <出图目录>"""
+    PYTHONPATH=src python tools/codesign_plot.py <codesign 输出目录> <出图目录>
+
+终版 = 循环的最后一轮。第 0 轮与最后一轮的目录都要有 gates.yaml 与 codesign_check 写出的 check.yaml、detuning.yaml。
+版图里的标注位置只对应 examples/xmon_pair_xy。"""
 import math
 import sys
 from pathlib import Path
@@ -38,7 +41,7 @@ def layout(gds, dst):
     import gdstk
 
     cell = gdstk.read_gds(gds).top_level()[0]
-    fig, ax = plt.subplots(figsize=(5.2, 8.2))
+    fig, ax = plt.subplots(figsize=(6.6, 6.6))
     for p in cell.polygons:
         x, y = np.vstack([p.points, p.points[:1]]).T
         ax.fill(x, y, color="#b9c4d0" if p.layer == 1 else "#dc3c3d", lw=0.8 if p.layer != 1 else 0,
@@ -46,18 +49,18 @@ def layout(gds, dst):
     (x0, y0), (x1, y1) = cell.bounding_box()
     ax.set(xlim=(x0, x1), ylim=(y0, y1), aspect="equal")
     ax.axis("off")
-    ax.plot([x0 + 120, x0 + 620], [y0 + 110] * 2, color=INK, lw=2)
-    ax.text(x0 + 370, y0 + 150, "500 µm", ha="center", color=INK)
+    ax.plot([x0 + 150, x0 + 1150], [y0 + 150] * 2, color=INK, lw=2)
+    ax.text(x0 + 650, y0 + 200, "1 mm", ha="center", color=INK)
     sep = max(p.points[:, 1].max() for p in cell.polygons if p.layer != 1)          # 结在西臂端, 高度 = Q1 的 y
-    for t, x, y, ha in (("Q1", -240, sep, "right"), ("Q2", -240, 0, "right"), ("控制线 XY1", -40, sep + 450, "right"),
-                        ("控制线 XY2", -40, -450, "right"), ("读出腔 R1", 660, sep + 1100, "left"), ("读出腔 R2", 660, -1100, "left"),
-                        ("馈线", 1410, sep + 1450, "right")):
+    for t, x, y, ha in (("Q1", -1130, sep, "right"), ("Q2", -1130, 0, "right"), ("控制线 XY1", -930, sep + 1000, "right"),
+                        ("控制线 XY2", -930, -1000, "right"), ("读出腔 R1", 100, sep + 720, "center"), ("读出腔 R2", 100, -720, "center"),
+                        ("馈线", 930, 280, "left")):
         ax.text(x, y, t, ha=ha, va="center", color=INK, bbox=dict(fc="white", ec="none", alpha=0.85, pad=1.5))
     fig.savefig(dst, dpi=170, bbox_inches="tight")
     plt.close(fig)
 
 
-def error_map(scan, rounds, final, dst):
+def error_map(scan, rounds, dst):
     d, j, z = np.array(scan["detuning_MHz"]), np.array(scan["J_MHz"]), np.array(scan["mean"]).T
     fig, ax = plt.subplots(figsize=(6.6, 3.7))
     ax.set_facecolor("#f4f4f4")
@@ -71,7 +74,7 @@ def error_map(scan, rounds, final, dst):
     for x, t in ((0, "f₁=f₂"), (a1, "f₁=f₁₂(2)"), (-a0, "f₂=f₁₂(1)"), (-a0 / 2, "f₀₂(1)=2f₂")):
         ax.plot([x, x], [j.min() - (j[1] - j[0]) / 2, top], color=INK, lw=0.8, ls=(0, (3, 3)))
         ax.text(x, top + 0.12, t, ha="center", va="bottom", fontsize=8, color=SUB)
-    pts = [(r["detuning"], r["J"]) for r in rounds] + [(final["detuning"], final["J"])]
+    pts = [(r["detuning"], r["J"]) for r in rounds]
     xs, ys = zip(*pts)
     ax.plot(xs, ys, color=ORANGE, lw=1.5)
     for k, (x, y) in enumerate(pts):
@@ -171,28 +174,20 @@ def waveform(dev, b, dst, levels=5, spn=50):
     plt.close(fig)
 
 
-def main(src, final, dst):
-    src, final, dst = Path(src), Path(final), Path(dst)
+def main(src, dst):
+    src, dst = Path(src), Path(dst)
     dst.mkdir(parents=True, exist_ok=True)
-    log = load(src / "codesign.yaml")
     rounds = []
-    for r in log["rounds"]:
+    for r in load(src / "codesign.yaml")["rounds"]:
         g = load(src / f"round_{r['round']}" / "gates.yaml")
-        rounds.append({**r, "detuning": (g["device"]["f"][0] - g["device"]["f"][1]) * 1e3, "J": g["device"]["J"] * 1e3, "b": g["nominal"]})
+        rounds.append({**r, "detuning": (g["device"]["f"][0] - g["device"]["f"][1]) * 1e3, "J": g["device"]["J"] * 1e3})
+    final = src / f"round_{rounds[-1]['round']}"
     g = load(final / "gates.yaml")
-    fin = {"detuning": (g["device"]["f"][0] - g["device"]["f"][1]) * 1e3, "J": g["device"]["J"] * 1e3}
-    gds = max(final.rglob("*.gds"), key=lambda p: int(p.parent.name.split("_")[-1]) if "_" in p.parent.name else 0)      # 最后一次迭代
-    layout(gds, dst / "xmon_pair_xy_layout.png")
-    error_map(load(src / "scan.yaml"), rounds, fin, dst / "xmon_pair_xy_map.png")
-    if (final / "detuning.yaml").exists():
-        detuning_curve(load(final / "detuning.yaml"), g["device"], 14.0, dst / "xmon_pair_xy_detuning.png")
-    dense = {p.parent: load(p)["spread_mean_dense"] for p in (*src.glob("round_*/check.yaml"), final / "check.yaml")}      # codesign_check 的密网格平均
-    rows = [("初始指标", rounds[0]["b"], dense[src / "round_0"])]
-    if (src / "manual.yaml").exists():                       # 人工选定的指标, 只按参数估算, 没有各自的版图
-        rows += [(f"人工指标 {k}", v, v["mean"]) for k, v in load(src / "manual.yaml").items() if k != "v1"]
-    rows += [(f"闭环第 {r['round']} 轮", r["b"], dense[src / f"round_{r['round']}"]) for r in rounds[1:]]
-    rows += [("终版（细网格）", g["nominal"], dense[final])]
-    budget(rows, dst / "xmon_pair_xy_budget.png")
+    layout(max(final.glob("iter_*/*.gds"), key=lambda p: int(p.parent.name.split("_")[-1])), dst / "xmon_pair_xy_layout.png")      # 最后一次迭代
+    error_map(load(src / "scan.yaml"), rounds, dst / "xmon_pair_xy_map.png")
+    detuning_curve(load(final / "detuning.yaml"), g["device"], 14.0, dst / "xmon_pair_xy_detuning.png")
+    row = lambda name, d: (name, (c := load(d / "check.yaml"))["nominal"], c["spread_mean_dense"])
+    budget([row("初始指标", src / "round_0"), row("优化结果", final)], dst / "xmon_pair_xy_budget.png")
     waveform(g["device"], g["nominal"], dst / "xmon_pair_xy_cnot.png")
 
 

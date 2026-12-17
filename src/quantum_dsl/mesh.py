@@ -18,7 +18,7 @@ v4 与 v3 的分道处:
   焊盘短路, C 矩阵失去意义)。
 * 网格: 导体边缘电场 ∝ r^(−1/2) 奇异 → Distance+Threshold 尺寸场对**所有**
   导体边缘曲线细化 (metal + ground, 电容缝隙两侧都要进细化源), 渐变
-  10→130 µm (golden 配方常数); Delaunay 失败回退 HXT。长过 2 mm 的边 (载片馈线)
+  10→130 µm (golden 配方常数); ``mesh.refine`` 给出的框内另用更小的尺寸; Delaunay 失败回退 HXT。长过 2 mm 的边 (载片馈线)
   按长度加密取样点, 否则取样点之间的边缘得不到 mesh_min。倒装芯片中离端子金属
   超过 130 µm 的地边不细化。
 * 几何与网格检查 (docs/physics.md §10):
@@ -319,6 +319,34 @@ def build_mesh(source, meta, out) -> Mesh:
         gmsh.model.mesh.field.setNumber(tf, "SizeMin", mesh_min)
         gmsh.model.mesh.field.setNumber(tf, "SizeMax", mesh_max)
         gmsh.model.mesh.field.setNumber(tf, "Sigmoid", 1)
+        # mesh.refine: 框内的边缘改用更小的尺寸。框外取 mesh_max, 再与全局场取小, 所以不写时网格逐点不变。
+        fields, h_min = [tf], mesh_min
+        for k, r in enumerate(meta.mesh.get("refine") or []):
+            h = _require(r, "min_size_um", f"mesh.refine[{k}]")
+            box = r.get("box")
+            if set(r) != {"box", "min_size_um"} or not (isinstance(box, list) and len(box) == 4) or not 0 < h < mesh_min:
+                raise QuantumDslError(f"build_mesh: mesh.refine[{k}] must be {{box: [x0, y0, x1, y1], min_size_um: h}} "
+                                      f"with 0 < h < mesh.min_size_um = {mesh_min:g}, got {r}")
+            near = [c for c in curves for b in [gmsh.model.getBoundingBox(1, c)]
+                    if b[0] <= box[2] and b[3] >= box[0] and b[1] <= box[3] and b[4] >= box[1]]
+            if not near:
+                raise QuantumDslError(f"build_mesh: mesh.refine[{k}]: no conductor edge inside box {box}")
+            add, num = gmsh.model.mesh.field.add, gmsh.model.mesh.field.setNumber
+            d, t, b, m = add("Distance"), add("Threshold"), add("Box"), add("Max")
+            gmsh.model.mesh.field.setNumbers(d, "CurvesList", near)
+            num(d, "NumPointsPerCurve", math.ceil(max(length[c] for c in near) / (2 * h)) + 1)
+            for key, v in (("InField", d), ("DistMin", 2 * h), ("DistMax", _REFINE_DIST_UM[1]), ("SizeMin", h),
+                           ("SizeMax", mesh_max), ("Sigmoid", 1)):
+                num(t, key, v)
+            for key, v in (("VIn", 0), ("VOut", mesh_max), ("XMin", box[0]), ("XMax", box[2]), ("YMin", box[1]),
+                           ("YMax", box[3]), ("ZMin", -_REFINE_DIST_UM[1]), ("ZMax", _REFINE_DIST_UM[1])):
+                num(b, key, v)
+            gmsh.model.mesh.field.setNumbers(m, "FieldsList", [t, b])
+            fields.append(m)
+            h_min = min(h_min, h)
+        if len(fields) > 1:
+            tf = gmsh.model.mesh.field.add("Min")
+            gmsh.model.mesh.field.setNumbers(tf, "FieldsList", fields)
         gmsh.model.mesh.field.setAsBackgroundMesh(tf)
         # gmsh.option 是全局的 (进程级共享 session) — 依赖的选项全部显式设,
         # 包括把上一次调用可能留下的 HXT 回退复位回 Delaunay。
@@ -327,7 +355,7 @@ def build_mesh(source, meta, out) -> Mesh:
         gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
         gmsh.option.setNumber("Mesh.MeshSizeFromPoints", 0)
         gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
-        gmsh.option.setNumber("Mesh.MeshSizeMin", mesh_min)
+        gmsh.option.setNumber("Mesh.MeshSizeMin", h_min)
         gmsh.option.setNumber("Mesh.MeshSizeMax", mesh_max)
 
         # physics.md §10 #2: 空网格检查 + HXT 回退 (HXT 不能当全局默认, 部分几何反而败)

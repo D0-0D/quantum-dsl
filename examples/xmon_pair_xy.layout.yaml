@@ -1,27 +1,34 @@
-# xmon_pair_xy.layout.yaml — 带控制线的两比特芯片: xmon_pair 的版图 + 每比特一条 XY 控制线 + 四个引线焊盘。
-#   Q1、Q2 臂尖隔地相对 (直接电容耦合); 东侧各一条 λ/2 读出腔挂同一条馈线; 控制线从背向另一比特的臂端接入, 开路端停在臂端外 xy_gap 处, 结在西臂端。
-#   控制线 net = 路由步骤名 XY1 / XY2 (两端都是外挂面); 馈线 net = FL (两头各接一个引线焊盘)。
-# 走线的位置要唯一: 引线焊盘正对开路端, 控制线走直线; 读出腔的 region 在 x = 345–645 处才有高度, 蛇形只能放在那里。
-# 否则布线器在等长的几种走法之间随微小的几何变化切换, 控制线 T1 会跳一倍, 优化不收敛。
+# xmon_pair_xy.layout.yaml — 带控制线的两比特芯片, 5 × 5 mm: 两个 xmon 臂尖隔地相对 (直接电容耦合), 各一条 XY 控制线和一条 λ/2 读出腔, 两腔共用一条馈线, 四个引线焊盘在芯片边上。
+#   排法参照 USC Levenson-Falk 组公开的三比特芯片 GDS (github.com/LFL-Lab/design_schema_MUNNIN, 仓库说明对应 Gaikwad 2024, PRL 132, 200401):
+#   5 × 5 mm, 10/6 µm CPW, 弯曲半径 50 µm, 焊盘在芯片边上, 上方两个 Xmon 臂尖相对、中心距 560 µm。论文描述的器件是比特之间用谐振腔耦合, 与这份 GDS 不同。
+#   与它不同处: 那块芯片用 λ/4 腔、部分比特可调频; 这里用 λ/2 腔 (两端开路, 电容耦合到馈线, 静电求解能算), 比特频率固定, 没有磁通线。
+#   控制线 net = 路由步骤名 XY1 / XY2 (两端都是外挂面); 馈线 net = FL。结在西臂端。
+# 走线的位置要唯一, 不随可调参数切换, 否则优化不收敛。读出腔的 region 按这个要求分成四格: 进线 | 蛇形 | 竖直段 | 接线; n_legs 固定。
+# Q1 的 y 在 480–700、臂长 240–400、ro_gap 4–60、tap_h 20–210 µm 内随意组合, 每条腿的 x 都不动。
 # 综合与联合优化见 xmon_pair_xy.md。
 schema: quantum-dsl/layout/1
 templates: [lib]
 steps:
-  - {template: xmon, name: Q2, at: [0, 0], mirror: x, params: {xy: 1}, layers: {metal: m1, jj: jj}, E_J: 13GHz}
-  - {template: xmon, name: Q1, at: [0, 500], params: {xy: 1}, layers: {metal: m1, jj: jj}, E_J: 12GHz}
-  - {template: launch, name: P1, at: [0, 1600], rot: -90, layers: {metal: m1}}
-  - {template: launch, name: P2, at: [0, -1100], rot: 90, layers: {metal: m1}}
-  - {template: cpw_route, name: XY1, from: Q1.XY, to: P1.P, params: {R: 40, gap: 6, lead: 20}, layers: {metal: m1}}
-  - {template: cpw_route, name: XY2, from: Q2.XY, to: P2.P, params: {R: 40, gap: 6, lead: 20}, layers: {metal: m1}}
-  - {template: pad, name: FL, at: [1451, 200], params: {w: 10, h: 4200, gap: 6}, layers: {metal: m1}}
-  - {template: launch, name: P3, at: [1451, 2400], rot: -90, layers: {metal: m1}}
-  - {template: launch, name: P4, at: [1451, -2000], rot: 90, layers: {metal: m1}}
-  - {template: cpw_route, name: FN, from: FL.N, to: P3.P, params: {R: 40, gap: 6, lead: 20}, layers: {metal: m1}}
-  - {template: cpw_route, name: FS, from: FL.S, to: P4.P, params: {R: 40, gap: 6, lead: 20}, layers: {metal: m1}}
-  - {template: feed_tap, name: T1, at: [1446, 900], layers: {metal: m1}}
-  - {template: feed_tap, name: T2, at: [1446, -500], layers: {metal: m1}}
-  - {template: cpw_route, name: R1, from: Q1.RO, to: T1.T, params: {R: 40, gap: 6, lead: 60},
-     length: {mode: half_wave, f_r: 7.2GHz, film_nm: 200}, region: [[80, 260, 1411, 1000], [345, 260, 645, 2400]]}
-  - {template: cpw_route, name: R2, from: Q2.RO, to: T2.T, params: {R: 40, gap: 6, lead: 60},
-     length: {mode: half_wave, f_r: 7.45GHz, film_nm: 200}, region: [[80, -800, 1411, 160], [345, -2000, 645, 160]]}
-ground: {sheet: {layer: m1, margin_um: 200}}
+  - {template: xmon, name: Q2, at: [-850, 0], mirror: x, params: {xy: 1}, layers: {metal: m1, jj: jj}, E_J: 13GHz}
+  - {template: xmon, name: Q1, at: [-850, 560], params: {xy: 1}, layers: {metal: m1, jj: jj}, E_J: 12GHz}
+  # 控制线: 引线焊盘正对开路端, 直线进来
+  - {template: launch, name: P1, at: [-850, 2280], rot: -90, layers: {metal: m1}}
+  - {template: launch, name: P2, at: [-850, -1720], rot: 90, layers: {metal: m1}}
+  - {template: cpw_route, name: XY1, from: Q1.XY, to: P1.P, params: {R: 50, gap: 6, lead: 20}, layers: {metal: m1}}
+  - {template: cpw_route, name: XY2, from: Q2.XY, to: P2.P, params: {R: 50, gap: 6, lead: 20}, layers: {metal: m1}}
+  # 馈线: 竖直一段 + 两头各拐一个弯到右边的引线焊盘
+  - {template: pad, name: FL, at: [850, 280], params: {w: 10, h: 2400, gap: 6}, layers: {metal: m1}}
+  - {template: launch, name: P3, at: [2000, 1680], rot: 180, layers: {metal: m1}}
+  - {template: launch, name: P4, at: [2000, -1120], rot: 180, layers: {metal: m1}}
+  - {template: cpw_route, name: FN, from: FL.N, to: P3.P, params: {R: 50, gap: 6, lead: 20}, layers: {metal: m1}}
+  - {template: cpw_route, name: FS, from: FL.S, to: P4.P, params: {R: 50, gap: 6, lead: 20}, layers: {metal: m1}}
+  # 读出腔: 接线焊盘在蛇形带以外, 折线只能走馈线旁的窄格; 带宽刚好放下 10 条腿
+  - {template: feed_tap, name: T1, at: [845, 1250], layers: {metal: m1}}
+  - {template: feed_tap, name: T2, at: [845, -690], layers: {metal: m1}}
+  - {template: cpw_route, name: R1, from: Q1.RO, to: T1.T, params: {R: 50, gap: 6, lead: 60, n_legs: 10},
+     length: {mode: half_wave, f_r: 7.2GHz, film_nm: 200},
+     region: [[-720, 380, -362, 760], [-362, 360, 610, 1160], [610, 380, 690, 1310], [690, 1190, 812, 1310]]}
+  - {template: cpw_route, name: R2, from: Q2.RO, to: T2.T, params: {R: 50, gap: 6, lead: 60, n_legs: 10},
+     length: {mode: half_wave, f_r: 7.45GHz, film_nm: 200},
+     region: [[-720, -60, -362, 60], [-362, -600, 610, 180], [610, -750, 690, 60], [690, -750, 812, -630]]}
+ground: {sheet: {layer: m1, box: [-2500, -2220, 2500, 2780]}}

@@ -12,7 +12,14 @@ layers:
 materials:
   substrate: {eps_r: 11.45, thickness_um: 500}
 airbox: {top_um: 600, bottom_um: 800, side_um: 200}
-mesh: {max_size_um: 140, min_size_um: 10}
+# 比特一侧 3 µm、腔与馈线的耦合焊盘 1.5 µm, 其余 10 µm: 蛇形段的对地电容由传输线公式给出 (drawn: full), 不需要细网格。
+mesh:
+  max_size_um: 140
+  min_size_um: 10
+  refine:
+    - {box: [-1080, -215, -590, 920], min_size_um: 3}
+    - {box: [785, 1135, 865, 1365], min_size_um: 1.5}
+    - {box: [785, -805, 865, -575], min_size_um: 1.5}
 solver: {type: electrostatic, order: 2, outer_boundary: open}
 
 # 馈线两头各接匹配负载, 从耦合点看是并联的 Z0/2; 控制线一头开路、一头接匹配源, R = Z0 (10/6 µm 截面, Z0 = 51.0 Ω)。
@@ -22,9 +29,10 @@ circuit_model:
     - {name: xy1, net: XY1, R: 51Ohm}
     - {name: xy2, net: XY2, R: 51Ohm}
 
-# 初始指标与 xmon_pair_tune 相同 (4.8 / 5.0 GHz, g = 8 MHz), 另加控制线: 经控制线的 T1 取 300 µs (Barends 2013 的设计值)。
+# 初始指标与 xmon_pair_tune 相同: 按单个比特的常用取值选定, 没有考虑两个比特之间的频率碰撞 (Q1 只比 Q2 的 1→2 跃迁高 50 MHz)。
+# 经控制线的 T1 取 300 µs (Barends 2013 的设计值)。
 targets:
-  source: 初始演示指标; 频率、非谐性与耦合由 codesign 改写
+  source: 初始指标, 按单个比特的常用取值选定; 频率、非谐性与耦合由 codesign 改写
   qubits:
     Q1: {anharmonicity_exact_MHz: -250, f01_exact_GHz: 4.8, T1_port_us: 300,
          tol: {anharmonicity_exact_MHz: 1%, f01_exact_GHz: 1%, T1_port_us: 10%}}
@@ -40,17 +48,17 @@ targets:
 
 tune:
   knobs:
-    - {param: Q1.arm_L, target: Q1.anharmonicity_exact_MHz, law: -1, bounds: [150, 500]}
-    - {param: Q2.arm_L, target: Q2.anharmonicity_exact_MHz, law: -1, bounds: [150, 500]}
+    - {param: Q1.arm_L, target: Q1.anharmonicity_exact_MHz, law: -1, bounds: [240, 400]}
+    - {param: Q2.arm_L, target: Q2.anharmonicity_exact_MHz, law: -1, bounds: [240, 400]}
     - {param: Q1.xy_gap, target: Q1.T1_port_us, law: 2, bounds: [45, 400]}
     - {param: Q2.xy_gap, target: Q2.T1_port_us, law: 2, bounds: [45, 400]}
     - {param: Q1.ro_gap, target: Q1~R1.chi_MHz, law: -1, bounds: [4, 60]}
     - {param: Q2.ro_gap, target: Q2~R2.chi_MHz, law: -1, bounds: [4, 60]}
     - {param: R1.length.f_r, target: R1.f_r_GHz, law: 1}
     - {param: R2.length.f_r, target: R2.f_r_GHz, law: 1}
-    - {param: T1.tap_h, target: R1.kappa_MHz, law: 2, bounds: [20, 600]}
-    - {param: T2.tap_h, target: R2.kappa_MHz, law: 2, bounds: [20, 600]}
-    - {param: Q1.at.1, target: Q1~Q2.g_MHz, law: -3, bounds: [360, 1000]}
+    - {param: T1.tap_h, target: R1.kappa_MHz, law: 2, bounds: [20, 210]}
+    - {param: T2.tap_h, target: R2.kappa_MHz, law: 2, bounds: [20, 210]}
+    - {param: Q1.at.1, target: Q1~Q2.g_MHz, law: -3, bounds: [480, 700]}
     - {param: Q1.E_J, target: Q1.f01_exact_GHz}
     - {param: Q2.E_J, target: Q2.f01_exact_GHz}
   max_iter: 10

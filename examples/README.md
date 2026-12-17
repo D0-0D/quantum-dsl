@@ -36,7 +36,7 @@
 
 | 例子 | 是什么 | 演示什么 | 怎么跑、关键结果 |
 |---|---|---|---|
-| **[`xmon_pair_xy`](xmon_pair_xy.md)** | 两个直接耦合的 `xmon`，各有控制线和读出腔，共用一条馈线 | **全流程**：由门误差改写频率、非谐性和耦合，再调版图（[physics §15.4](../docs/physics/gates.md)） | `codesign`，64 核约 80 分钟：误差 1.34% → 0.22% |
+| **[`xmon_pair_xy`](xmon_pair_xy.md)** | 两个直接耦合的 `xmon`，各有控制线和读出腔，共用一条馈线 | **全流程**：由门误差改写频率、非谐性和耦合，再调版图（[physics §15.4](../docs/physics/gates.md)） | `codesign`，64 核约 100 分钟：误差 1.22% → 0.21% |
 | `xmon_pair` | 同类芯片，没有控制线 | 门仿真 `gates:`，以及两条读出腔共用馈线（[physics §15](../docs/physics/gates.md)） | `build`，140/10 网格：g = 19.3 MHz，ZZ = 12.1 MHz，240 ns 的 CR 门误差 1.9e-7 |
 | `xmon_pair_tune` | `xmon_pair` 的版图，11 个指标、11 个可调参数 | 多比特版图的自动调整。比特间距用来调 g | `tune`，4 次求解收敛：g = 7.98 MHz，ZZ = 2.6 MHz，CR 门误差 2.9e-7 |
 

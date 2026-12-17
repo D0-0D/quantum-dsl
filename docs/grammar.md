@@ -220,6 +220,7 @@ layout 路线的基本结构只有两处不同（见 `examples/two_pads_layout.m
 | `airbox.side_um` | float | 必填 | xy 方向上，导体（含 ground）的包围盒每侧向外扩 side |
 | `mesh.max_size_um` | float | 必填 | 远场的单元尺寸 |
 | `mesh.min_size_um` | float | 必填 | 导体边缘的单元尺寸，在离导体 10 µm 到 130 µm 的范围内渐变到远场尺寸 |
+| `mesh.refine` | 列表，每项 `{box: [x0, y0, x1, y1], min_size_um}` | 可选 | 框内的导体边缘改用这个更小的尺寸，从离边缘两倍该尺寸处开始渐变。用在小间隙的耦合焊盘上。框内没有导体边缘，或尺寸不小于 `mesh.min_size_um` 时报错 |
 | `solver.type` | `electrostatic` | 可选，默认就是这个值 | 只做静电 |
 | `solver.order` | int | 可选，默认 `2` | Palace 有限元阶数。⚠ 不要改成 1 |
 | `solver.outer_boundary` | `ground` / `open` | 可选，默认 `ground` | 计算域外壁的边界条件 |
@@ -638,12 +639,13 @@ template 的查找方式：对 `templates` 里的每个目录，依次找 `<dir>
   - `layers: <芯片层 id>`：指明蚀刻面在哪一层。本步骤挂名的面不止一层，或者没有挂名的面时必填。层不在层表里会报错。
   - `connect: {<net>: [端口, …]}`：把 template 画的 external face（claw / paddle）归入本步骤挂名的 component。详见下文“手写步骤的规则”和 §4.3。
 
-`ground`（省略时等于 `none`）有三种写法：
+`ground`（省略时等于 `none`）有四种写法：
 
 | 写法 | 含义 |
 |---|---|
 | `none` | 不建地。全部蚀刻工具面被丢弃 |
 | `{sheet: {layer: m1, margin_um: 200}}` | 在这个导体层上建一张地，名字是 `ground::m1::GND::sheet` |
+| `{sheet: {layer: m1, box: [x0, y0, x1, y1]}}` | 同上，外框直接给出，用来画芯片的边界。金属必须全部在框内。不能与 `margin_um` 同时写 |
 | `{sheet: [{layer: m1, …}, {layer: m2, …}]}` | 多层各建一张。没有建地的层上的蚀刻面被丢弃 |
 
 - `none` 用于 flip-chip 的简化写法：地在 carrier chip 上，对应接地盒的顶面 `airbox.top_um`。
